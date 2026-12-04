@@ -10,7 +10,6 @@
   --gb-metric-fill: #65d4ff;
   --gb-metric-active: #a1ecff;
   --gb-chart-shadow: #030e1f65;
-  --gb-sector-focus: #73c8ed;
 }
 
 .stat-page[data-theme="light"] :where(.gb-chart-series, .gb-chart-tree, .gb-chart-ring) {
@@ -25,7 +24,6 @@
   --gb-metric-fill: var(--blue, #0a6f9e);
   --gb-metric-active: #06658d;
   --gb-chart-shadow: #173f5826;
-  --gb-sector-focus: #216780;
 }
 
 .gb-metric-bar { fill: var(--gb-metric-fill); }
@@ -213,6 +211,22 @@
   max-width: 100%;
 }
 
+.gb-ring-slice {
+  transform-box: view-box;
+  transform-origin: center;
+}
+
+.gb-ring-slice[data-active="true"] {
+  transform: scale(1.055);
+  filter: drop-shadow(0 2px 3px rgb(24 52 80 / 18%));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gb-ring-slice {
+    transition: transform 140ms ease-out, filter 140ms ease-out, fill 140ms ease-out;
+  }
+}
+
 .gb-ring-center {
   fill: var(--stat-ink, #e6f2fa);
   font-weight: 650;
@@ -240,6 +254,12 @@
   gap: 7px;
 }
 
+.gb-ring-legend > span[data-active="true"] {
+  background: var(--stat-hover, #eaf5ff);
+  border-radius: 2px;
+  box-shadow: 0 0 0 3px var(--stat-hover, #eaf5ff);
+}
+
 .gb-ring-legend > span > span {
   color: var(--stat-muted, #a8bdcc);
   overflow-wrap: anywhere;
@@ -265,11 +285,21 @@
   --gb-series-indigo: #4860b8;
   --gb-series-aqua: #66d9e7;
 }
-.gb-chart-tile { --gb-tile-text: #0b2432; }
-.gb-chart-tile:is([data-hue="violet"], [data-hue="indigo"]) { --gb-tile-text: #f9fbff; }
+.gb-tile-shape {
+  --gb-tile-text: #0b2432;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.gb-tile-shape[data-active="true"] {
+  filter: drop-shadow(0 2px 3px rgb(24 52 80 / 18%));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gb-tile-shape { transition: scale 140ms ease-out, filter 140ms ease-out, color 140ms ease-out; }
+}
+.gb-tile-shape:is([data-hue="violet"], [data-hue="indigo"]) { --gb-tile-text: #f9fbff; }
 @supports (color: contrast-color(#fff)) {
-  .gb-chart-tree .gb-chart-tile {
-    --gb-tile-text: color-mix(in srgb, contrast-color(color-mix(in srgb, currentColor 96%, white)) 95%, #6495a8);
+  .gb-chart-tree .gb-tile-shape {
+    --gb-tile-text: color-mix(in srgb, contrast-color(currentColor) 95%, #6495a8);
   }
 }
 .gb-chart-tree svg text {
@@ -307,16 +337,6 @@
 
 .gb-ring-interactive .gb-chart-sector {
   cursor: pointer;
-}
-
-.gb-ring-interactive .gb-chart-sector[data-active="false"] {
-  opacity: .55;
-}
-
-.gb-ring-interactive .gb-chart-sector:focus-visible {
-  outline: none;
-  stroke: var(--stat-ink, #e6f2fa);
-  filter: drop-shadow(0 0 2px var(--gb-sector-focus));
 }
 
 .gb-ring-interactive .gb-ring-legend {
