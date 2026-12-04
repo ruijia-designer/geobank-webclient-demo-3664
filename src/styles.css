@@ -9,7 +9,113 @@
 
 .language-picker{position:relative;flex:0 0 auto}.language-button>svg{flex-shrink:0}.language-button[aria-expanded=true]{background:#eaf5f9}.language-menu{position:absolute;top:calc(100% + 8px);right:0;min-width:172px;padding:6px;background:#fff;border:1px solid var(--border);border-radius:7px;box-shadow:0 6px 22px #183a5226;z-index:60}.language-menu>button{display:flex;align-items:center;gap:16px;width:100%;min-height:38px;padding:8px 12px;border:0;border-radius:4px;background:transparent;color:#435e70;text-align:left;white-space:nowrap}.language-menu>button>span{flex:1}.language-menu>button>svg{flex:0 0 16px;color:var(--blue)}.language-menu>button:hover:not(:disabled),.language-menu>button[aria-checked=true]{background:#eaf5f9;color:var(--blue)}.language-menu>button:disabled{opacity:1;color:#93a5af;cursor:default}
 
-.tools-picker{position:relative;display:flex;height:100%;flex:0 0 auto}.tools-menu{position:absolute;top:calc(100% + 4px);right:0;min-width:190px;padding:6px;background:#fff;border:1px solid var(--border);border-radius:7px;box-shadow:0 6px 22px #183a5226;z-index:60}.tools-menu>a,.site-header nav .tools-menu>button{display:flex;align-items:center;gap:18px;position:static;width:100%;height:auto;min-height:40px;padding:9px 12px;border:0;border-radius:4px;background:transparent;color:#435e70;font-size:14px;font-weight:400;text-align:left;white-space:nowrap}.tools-menu>:is(a,button)>span{flex:1}.tools-menu>:is(a,button)>svg{flex-shrink:0;color:var(--muted)}.tools-menu>a:hover,.site-header nav .tools-menu>button:hover{background:#eaf5f9;color:var(--blue)}
+.tools-picker {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex: 0 0 auto;
+}
+.tools-picker > .tools[aria-expanded="true"] {
+  color: var(--blue);
+}
+.tools-picker > .tools[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.tools-picker > .tools-menu {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% - 8px);
+  right: 0;
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 76px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 15px 8px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.tools-menu > .tools-menu-heading {
+  margin: 0 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 48%, white);
+  color: var(--ink);
+  font-size: var(--font-section);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.site-header .tools-picker .tools-menu-item {
+  position: static;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  width: 100%;
+  height: auto;
+  min-height: 72px;
+  padding: 13px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  text-decoration: none;
+  text-align: start;
+  white-space: normal;
+}
+.tools-menu-item > .tools-menu-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: white;
+}
+.tools-menu-item:hover > .tools-menu-icon {
+  background-color: color-mix(in srgb, var(--blue) 82%, black);
+}
+.tools-menu-icon > svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.8;
+}
+.tools-menu-item > .tools-menu-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 46px;
+  overflow-wrap: anywhere;
+}
+.tools-menu-copy > strong {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.tools-menu-copy > small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.site-header .tools-picker .tools-menu-item:hover,
+.site-header .tools-picker .tools-menu-item:focus-visible {
+  background: color-mix(in srgb, var(--blue) 8%, white);
+  color: var(--blue);
+}
+.site-header .tools-picker .tools-menu-item:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.tools-menu-item[aria-disabled="true"] {
+  cursor: default;
+}
+@media (max-width: 1150px) {
+  .tools-picker > .tools-menu {
+    width: min(380px, calc(100vw - 24px));
+  }
+}
 
 /* Shared field feedback keeps validation beside the editable value. */
 .field-error,.field>.field-error{display:block;margin:5px 0 0;color:var(--danger);font-size:13px;line-height:1.5;font-weight:400}

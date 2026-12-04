@@ -1,4 +1,4 @@
-import { useCallback,useEffect,useRef,useState } from 'react';
+import { lazy,Suspense,useCallback,useEffect,useRef,useState } from 'react';
 import { Header } from './components/Header';
 import { Modal } from './components/Modal';
 import OverviewPage from './pages/OverviewPage';
@@ -11,6 +11,7 @@ import { LanguageProvider, useTranslation } from './i18n';
 import { initialState,canRead,resolveProject,isVisible } from './services/demo';
 import { resolveResultsEntry } from './services/resultsNavigation';
 import type { AppState,Route,Page,Project,AppApi } from './types';
+const StatisticsPage=lazy(()=>import('./pages/StatisticsPage'));
 const STORE='geobank-demo-ui-v1';
 const AUTH='geobank-demo-authenticated-v1';
 const HISTORY_POSITION='geobank-route-position';
@@ -108,6 +109,6 @@ function AppContent(){
  const login=()=>{let previous=returnRef.current;try{if(!previous)previous=JSON.parse(sessionStorage.getItem('geobank-demo-return')||'null')}catch{/* Use current local state if return data is unavailable. */}const restored=previous||initialState(state.role);setState(restored);sessionStorage.removeItem('geobank-demo-return');sessionStorage.removeItem('geobank-demo-logged-out');sessionStorage.setItem(AUTH,'true');setLoggedOut(false);window.history.replaceState(null,'',hashRoute(restored.route.page==='login'?{page:'overview'}:restored.route));notify('演示登录成功')};
  const api:AppApi={state,setState,navigate,notify,deny,openProject,registerNavigationGuard};
  if(loggedOut||state.route.page==='login')return <LoginPage onLogin={login}/>;
- const content=state.route.page==='overview'?<OverviewPage api={api}/>:state.route.page==='results'?<ResultsPage api={api} previewNoAccess={import.meta.env.DEV&&resultsPreview}/>:state.route.page==='search'?<SearchPage api={api}/>:state.route.page==='approval'?<ApprovalPage api={api}/>:state.route.page==='baseline'?<BaselinePage api={api}/>:state.route.page==='admin'?<main className="management-page"><h1>{t("系统管理")}</h1><p>{t("账户信息")}</p><section className="card management-card"><div className="management-avatar">D<span/></div><div><small>{t("当前账户")}</small><h2>Demo</h2></div><button className="button primary" onClick={()=>navigate(adminReturn.current||{page:'overview'})}>{t("返回项目")}</button></section></main>:<main className="blank-page" aria-label={t("统计画板")}/>;
+ const content=state.route.page==='overview'?<OverviewPage api={api}/>:state.route.page==='results'?<ResultsPage api={api} previewNoAccess={import.meta.env.DEV&&resultsPreview}/>:state.route.page==='search'?<SearchPage api={api}/>:state.route.page==='approval'?<ApprovalPage api={api}/>:state.route.page==='baseline'?<BaselinePage api={api}/>:state.route.page==='admin'?<main className="management-page"><h1>{t("系统管理")}</h1><p>{t("账户信息")}</p><section className="card management-card"><div className="management-avatar">D<span/></div><div><small>{t("当前账户")}</small><h2>Demo</h2></div><button className="button primary" onClick={()=>navigate(adminReturn.current||{page:'overview'})}>{t("返回项目")}</button></section></main>:<Suspense fallback={<main className="blank-page" aria-busy="true" aria-label={t("统计画板")}/>}><StatisticsPage role={state.role}/></Suspense>;
  return <><Header api={api} onLogout={logout} resultsPreview={import.meta.env.DEV&&state.route.page==='results'?{active:resultsPreview,onToggle:()=>setResultsPreview(value=>!value)}:undefined}/>{content}{denied&&<Modal title={t("无浏览权限")} onClose={()=>setDenied(false)} footer={<button className="button primary" onClick={()=>setDenied(false)}>{t("关闭")}</button>}><p className="permission-message">{t("您无浏览此项目数据的权限")}</p></Modal>}{toast&&<div className="toast" role="status">{t(toast)}</div>}</>
 }

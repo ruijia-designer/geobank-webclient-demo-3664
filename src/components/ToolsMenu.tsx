@@ -1,13 +1,20 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { ChevronDown, ExternalLink, Eye, EyeOff } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, FileChartColumn } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import type { Route } from '../types';
 
-const toolLinks = [
-  {label:'资产监控',href:'https://example.com/#asset-monitoring'},
-  {label:'AI 开放平台',href:'https://example.com/#ai-open-platform'},
-];
+function ToolContent({icon: Icon, label, description, descriptionId}: {
+  icon: LucideIcon; label: string; description?: string; descriptionId?: string;
+}) {
+  return <>
+    <span className="tools-menu-icon" aria-hidden="true"><Icon size={24} strokeWidth={1.8}/></span>
+    <span className="tools-menu-copy"><strong>{label}</strong>
+      {description && <small id={descriptionId}>{description}</small>}
+    </span>
+  </>;
+}
 
 export interface ResultsPreviewControl { active:boolean;onToggle:()=>void }
 
@@ -17,6 +24,7 @@ export function ToolsMenu({route,onOpen,resultsPreview}:{route:Route;onOpen:()=>
   const root=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null);
   const initialFocus=useRef<'first'|'last'>('first');
   const menuId=useId();
+  const reportDescriptionId = menuId + '-governance-description';
   const close=(restoreFocus=false)=>{setOpen(false);if(restoreFocus)trigger.current?.focus();};
   const show=(focus:'first'|'last'='first')=>{initialFocus.current=focus;onOpen();setOpen(true);};
   useEffect(()=>{setOpen(false);},[route]);
@@ -46,12 +54,15 @@ export function ToolsMenu({route,onOpen,resultsPreview}:{route:Route;onOpen:()=>
       {t('工具')}<ChevronDown size={16}/>
     </button>
     {open&&<div id={menuId} className="tools-menu" role="menu" aria-label={t('工具')} onKeyDown={moveFocus}>
-      {toolLinks.map(link=><a key={link.label} role="menuitem" tabIndex={-1} href={link.href} target="_blank" rel="noopener noreferrer"
-        title={t('示例链接')} onClick={()=>close(true)}><span>{t(link.label)}</span><ExternalLink size={15}/></a>)}
-      {import.meta.env.DEV&&route.page==='results'&&resultsPreview&&<button type="button" role="menuitem" tabIndex={-1}
+      <div className="tools-menu-heading" aria-hidden="true">{t('工具')}</div>
+      <div role="menuitem" className="tools-menu-item" tabIndex={-1} aria-disabled="true"
+        aria-label={t('数据治理报告')} aria-describedby={reportDescriptionId}>
+        <ToolContent icon={FileChartColumn} label={t('数据治理报告')} descriptionId={reportDescriptionId}
+          description={t('支持采集、处理、解释、井筒、非地震五类项目治理结果查看，一键生成并导出数据治理报告。')}/>
+      </div>
+      {import.meta.env.DEV&&route.page==='results'&&resultsPreview&&<button type="button" className="tools-menu-item" role="menuitem" tabIndex={-1}
         onClick={()=>{resultsPreview.onToggle();close(true);}}>
-        <span>{t(resultsPreview.active?'退出无权限预览':'预览无权限页面')}</span>
-        {resultsPreview.active?<EyeOff size={15}/>:<Eye size={15}/>}</button>}
+        <ToolContent label={t(resultsPreview.active?'退出无权限预览':'预览无权限页面')} icon={resultsPreview.active?EyeOff:Eye}/></button>}
     </div>}
   </div>;
 }

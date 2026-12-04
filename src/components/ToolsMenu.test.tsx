@@ -45,13 +45,15 @@ describe('工具菜单的本地成果空态预览',()=>{
     trigger.focus();
     await user.keyboard('{ArrowUp}');
     const preview=screen.getByRole('menuitem',{name:'预览无权限页面'});
+    const report=screen.getByRole('menuitem',{name:'数据治理报告'});
+    expect(screen.getAllByRole('menuitem')).toEqual([report,preview]);
     expect(preview).toHaveFocus();
     await user.keyboard('{ArrowDown}');
-    expect(screen.getByRole('menuitem',{name:'资产监控'})).toHaveFocus();
+    expect(report).toHaveFocus();
     await user.keyboard('{End}');
     expect(preview).toHaveFocus();
     await user.keyboard('{Home}');
-    expect(screen.getByRole('menuitem',{name:'资产监控'})).toHaveFocus();
+    expect(report).toHaveFocus();
     await user.keyboard('{End}{Enter}');
     expect(onToggle).toHaveBeenCalledOnce();
     expect(trigger).toHaveFocus();
@@ -60,15 +62,18 @@ describe('工具菜单的本地成果空态预览',()=>{
     expect(trigger).toHaveFocus();
   });
 
-  it('非成果页面或未提供预览控制时仅显示原有工具链接',async()=>{
+  it('非成果页面或未提供预览控制时仅显示数据治理报告及其说明',async()=>{
     const user=userEvent.setup();
     const {rerender}=render(<ToolsMenu route={{page:'overview'}} onOpen={onOpen} resultsPreview={{active:false,onToggle:vi.fn()}}/>);
     await user.click(screen.getByRole('button',{name:'工具'}));
-    expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    const report = screen.getByRole('menuitem',{name:'数据治理报告'});
+    expect(report).toHaveAttribute('aria-disabled','true');
+    expect(report).toHaveAccessibleDescription('支持采集、处理、解释、井筒、非地震五类项目治理结果查看，一键生成并导出数据治理报告。');
     expect(screen.queryByRole('menuitem',{name:'预览无权限页面'})).not.toBeInTheDocument();
     rerender(<ToolsMenu route={resultsRoute} onOpen={onOpen}/>);
     await user.click(screen.getByRole('button',{name:'工具'}));
-    expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
   });
 
   it('生产环境不展示预览入口',async()=>{
@@ -76,7 +81,7 @@ describe('工具菜单的本地成果空态预览',()=>{
     const user=userEvent.setup();
     render(<ToolsMenu route={resultsRoute} onOpen={onOpen} resultsPreview={{active:true,onToggle:vi.fn()}}/>);
     await user.click(screen.getByRole('button',{name:'工具'}));
-    expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+    expect(screen.getAllByRole('menuitem')).toEqual([screen.getByRole('menuitem',{name:'数据治理报告'})]);
     expect(screen.queryByRole('menuitem',{name:'退出无权限预览'})).not.toBeInTheDocument();
   });
 });

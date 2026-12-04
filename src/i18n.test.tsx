@@ -139,29 +139,37 @@ describe('顶部中英文切换',()=>{
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('工具提供两个新窗口示例链接，支持键盘和中英文，与其他菜单互斥',async()=>{
+  it('工具仅展示数据治理报告，支持键盘和中英文，与其他菜单互斥',async()=>{
     const user=userEvent.setup();render(<App/>);
     const tools=screen.getByRole('button',{name:'工具'});
-    expect(tools).toBeEnabled();tools.focus();await user.keyboard('{ArrowDown}');
+    tools.focus();
+    await user.keyboard('{ArrowDown}');
     const menu=screen.getByRole('menu',{name:'工具'});
-    const links=within(menu).getAllByRole('menuitem');
-    expect(links.map(link=>link.textContent)).toEqual(['资产监控','AI 开放平台']);
-    expect(links[0]).toHaveFocus();
-    for(const link of links){expect(link).toHaveAttribute('target','_blank');expect(link).toHaveAttribute('rel','noopener noreferrer');}
-    expect(links[0]).toHaveAttribute('href','https://example.com/#asset-monitoring');
-    expect(links[1]).toHaveAttribute('href','https://example.com/#ai-open-platform');
-    await user.keyboard('{ArrowDown}');expect(links[1]).toHaveFocus();
-    await user.keyboard('{Escape}');expect(screen.queryByRole('menu')).not.toBeInTheDocument();expect(tools).toHaveFocus();
+    const report=within(menu).getByRole('menuitem',{name:'数据治理报告'});
+    expect(within(menu).getAllByRole('menuitem')).toEqual([report]);
+    expect(report).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(report).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(tools).toHaveFocus();
+
     await user.click(screen.getByRole('button',{name:'Demo 用户菜单'}));
     expect(screen.getByRole('menuitem',{name:'系统管理'})).toBeVisible();
-    await user.click(tools);expect(screen.queryByRole('menuitem',{name:'系统管理'})).not.toBeInTheDocument();
-    await chooseLanguage(user,'English');
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button',{name:'Tools'}));
-    expect(screen.getByRole('menuitem',{name:'Asset monitoring'})).toBeVisible();
-    const platform=screen.getByRole('menuitem',{name:'AI Open Platform'});
-    await user.click(platform);
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    await user.click(tools);
+    expect(screen.queryByRole('menuitem',{name:'系统管理'})).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button',{name:'选择语言'}));
+    expect(screen.queryByRole('menu',{name:'工具'})).not.toBeInTheDocument();
+    await user.click(screen.getByRole('menuitemradio',{name:'English'}));
+
+    const englishTools=screen.getByRole('button',{name:'Tools'});
+    await user.click(englishTools);
+    const englishMenu=screen.getByRole('menu',{name:'Tools'});
+    const englishReport=within(englishMenu).getByRole('menuitem',{name:'Data governance report'});
+    expect(within(englishMenu).getAllByRole('menuitem')).toEqual([englishReport]);
+    expect(englishReport).toHaveAccessibleDescription(/Generate and export a data governance report/);
+    await user.keyboard('{Escape}');
+    expect(englishTools).toHaveFocus();
     expect(window.location.hash).toBe('#/overview');
   });
 });
