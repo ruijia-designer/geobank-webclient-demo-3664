@@ -35,7 +35,7 @@ body:has(.stat-page[data-theme="light"]) > :is(.single-select-options, .project-
   --danger: #b02e3a;
 }
 :root:has(.stat-page[data-theme="dark"]),
-.stat-page { background-color: #111820; }
+.stat-page[data-theme="dark"] { background-color: #111820; }
 .stat-page {
   --stat-top-gap: 24px;
   --stat-page-inset: clamp(18px, 2vw, 36px);
