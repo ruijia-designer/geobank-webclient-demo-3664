@@ -1,6 +1,24 @@
 export const sections = ['采集', '处理', '解释', '井筒', '非地震'] as const;
 export type Section = (typeof sections)[number];
 export const years = [2020, 2021, 2022, 2023, 2024, 2025];
+export const surveyDimensions = ['二维', '三维', '二维+三维', '四维', '其它'] as const;
+export type SurveyDimension = (typeof surveyDimensions)[number];
+
+// Illustrative storage balances as a share of the latest local inventory.
+// Fixed dates let the year filter select a window of the same history.
+export const demoStorageHistory = [
+  { year: 2020, month: 12, share: 0.530 },
+  { year: 2021, month: 6,  share: 0.580 },
+  { year: 2021, month: 12, share: 0.625 },
+  { year: 2022, month: 6,  share: 0.685 },
+  { year: 2022, month: 12, share: 0.630 },
+  { year: 2023, month: 6,  share: 0.745 },
+  { year: 2023, month: 12, share: 0.790 },
+  { year: 2024, month: 6,  share: 0.860 },
+  { year: 2024, month: 12, share: 0.900 },
+  { year: 2025, month: 6,  share: 0.945 },
+  { year: 2025, month: 12, share: 1.000 },
+];
 
 export const matrixFields = [
   '井坐标和井轨迹', '测井数据', '时深关系', '地质分层',
@@ -20,7 +38,7 @@ export interface StatRecord {
   client: string;
   contractor: string;
   section: Section;
-  dimension: '二维' | '三维' | '二维+三维' | null;
+  dimension: SurveyDimension | '其他' | null;
   archived: boolean;
   volumeGB: number;
   lengthKm: number;
@@ -47,11 +65,15 @@ const regions = [
 ];
 export const basins = regions.map(region => region.name);
 
-const owners = [
-  '勘探研究院', '物探研究院', '工程技术研究院', '地球物理研究所', '天然气研究院',
-  '地质调查中心', '勘探开发研究中心', '油藏评价中心', '地震资料中心', '测井研究中心',
-  '勘探事业部', '油气开发事业部', '地质工程中心', '工程监督中心', '勘探信息中心',
-];
+export const ownerColors: Readonly<Record<string, string>> = {
+  '勘探研究院': '#286296', '物探研究院': '#76A8D3', '工程技术研究院': '#3996B6',
+  '地球物理研究所': '#4E77B5', '天然气研究院': '#91C9DD',
+  '地质调查中心': '#236E71', '勘探开发研究中心': '#73B9A2', '油藏评价中心': '#3096A0',
+  '地震资料中心': '#488C69', '测井研究中心': '#91C9C5',
+  '勘探事业部': '#655B91', '油气开发事业部': '#AC98C2',
+  '地质工程中心': '#49AA91', '工程监督中心': '#397D8C', '勘探信息中心': '#A9CC93',
+};
+const owners = Object.keys(ownerColors);
 const clientPrefixes = ['北部', '东部', '南部', '西部', '中部'];
 const clients = clientPrefixes.flatMap(prefix => owners.map(unit => prefix + unit));
 const contractors = ['地球物理勘探', '地质调查', '测井工程', '数字勘探', '综合物探'].flatMap(
@@ -86,6 +108,12 @@ function distribute(total: number, weights: number[]) {
   });
 }
 
+function sampleDimension(section: Section, draw: number): SurveyDimension {
+  if (draw < 0.57) return '二维';
+  if (draw < 0.92) return '三维';
+  return section === '解释' ? '二维+三维' : '四维';
+}
+
 function makeRecords(region: typeof regions[number], regionIndex: number): StatRecord[] {
   const random = makeRandom(20251203 + regionIndex * 233);
   const pick = <T,>(items: T[]) => items[Math.floor(random() * items.length)];
@@ -100,7 +128,7 @@ function makeRecords(region: typeof regions[number], regionIndex: number): StatR
       for (let i = 0; i < count; i++) {
         const offset = rows.length + group.length;
         const block = pick(region.blocks);
-        const dimension = isSeismic ? (random() < 0.57 ? '二维' : '三维') : null;
+        const dimension = isSeismic ? sampleDimension(section, random()) : null;
         const name = `${year}年${block}${String(i + 1).padStart(2, '0')}工区${dimension ?? ''}${pick(stageNames[section])}项目`;
         group.push({
           id: `stat-${regionIndex + 1}-${offset + 1}`, name, basin: region.name, block, year,
@@ -122,7 +150,8 @@ function makeRecords(region: typeof regions[number], regionIndex: number): StatR
     };
     if (isSeismic) {
       assign(7500, (r, n) => { r.lengthKm = n; }, r => r.dimension === '二维');
-      assign(250000, (r, n) => { r.areaKm2 = n; }, r => r.dimension === '三维');
+      assign(250000, (r, n) => { r.areaKm2 = n; }, r =>
+        r.dimension === '三维' || r.dimension === '四维' || r.dimension === '二维+三维');
     }
     if (section === '采集') {
       const shotTotals = distribute(7478652, [8250000, 2335521, 255585, 58224885]);
@@ -131,6 +160,19 @@ function makeRecords(region: typeof regions[number], regionIndex: number): StatR
     }
     if (section === '处理') assign(15000, (r, n) => { r.velocityFiles = n; });
     if (section === '解释') {
+      // Apportion existing line work to mixed surveys within the same year and visibility.
+      for (const year of years) {
+        const annual = group.filter(row => row.year === year);
+        const lineProjects = annual.filter(row => row.dimension === '二维');
+        const mixedProjects = annual.filter(row => row.dimension === '二维+三维');
+        mixedProjects.forEach((mixed, index) => {
+          const eligible = lineProjects.filter(line => line.archived === mixed.archived);
+          if (!eligible.length) return;
+          const line = eligible[index % eligible.length];
+          mixed.lengthKm = Math.floor(line.lengthKm / 2);
+          line.lengthKm -= mixed.lengthKm;
+        });
+      }
       assign(15000, (r, n) => { r.horizonFiles = n; });
       assign(6250, (r, n) => { r.faultFiles = n; });
       assign(2840, (r, n) => { r.polygonFiles = n; });
@@ -139,7 +181,7 @@ function makeRecords(region: typeof regions[number], regionIndex: number): StatR
     }
     rows.push(...group);
   });
-  const capacity = distribute(region.gb, rows.map(r => (r.dimension === '三维' ? 3 : 1) * (1 + random() * 5)));
+  const capacity = distribute(region.gb, rows.map(r => (r.dimension && r.dimension !== '二维' ? 3 : 1) * (1 + random() * 5)));
   rows.forEach((r, i) => {
     r.volumeGB = capacity[i];
     r.matrix = matrixFields.map(() => {

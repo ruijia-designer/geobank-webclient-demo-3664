@@ -121,9 +121,15 @@ export default function AnnualReport({ section, years, buckets }: Props) {
             {breakdown && <td>{formatValue(total(totals))}</td>}
           </tr></tfoot>
         </table>
+      </div> : topic.title === '工作量统计' ? <div className="stat-report-trend">
+        <CartesianChart label={t(topic.title)} labels={years.map(String)} unit={topic.columns[1].unit} rightUnit={topic.columns[0].unit}
+          series={[
+            { label: t(topic.columns[1].label), values: values.map(row => row[1]), type: 'bar' },
+            { label: t(topic.columns[0].label), values: values.map(row => row[0]), type: 'line', axis: 'right' },
+          ]} />
       </div> : !breakdown ? <div className="stat-report-trend">
         {multiMetric && <StatisticsTabs className="stat-metric-tabs" id={metricId}
-          label={t(topic.title === '工作量统计' ? '工作量指标' : topic.title)}
+          label={t(topic.title)}
           items={topic.columns.map(col => t(col.label))} active={metricIndex} onChange={setMetricIndex} />}
         <div role={multiMetric ? 'tabpanel' : undefined} id={multiMetric ? metricId + '-panel' : undefined}
           aria-labelledby={multiMetric ? metricId + '-tab-' + metricIndex : undefined}>

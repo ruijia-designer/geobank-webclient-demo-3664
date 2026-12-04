@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from '../../i18n';
 import './Charts.css';
 
@@ -18,6 +18,7 @@ export type ChartBranch = ChartDatum & { children?: ChartDatum[] };
 type DistributionProps<T extends ChartDatum = ChartDatum> = { data: T[]; unit?: string; label?: string };
 type SeriesProps = {
   labels: string[];
+  axisLabels?: string[];
   series: ChartSeries[];
   kind?: 'grouped' | 'stacked-area';
   appearance?: 'annual-comparison' | 'metric-bars';
@@ -126,15 +127,13 @@ function axisScale(maximum: number, integer: boolean) {
   return { max: steps * interval, steps };
 }
 
-export function CartesianChart({ labels, series, kind = 'grouped', appearance, fillHeight = false, unit = '', rightUnit = '', label }: SeriesProps) {
+export function CartesianChart({ labels, axisLabels = labels, series, kind = 'grouped', appearance, fillHeight = false, unit = '', rightUnit = '', label }: SeriesProps) {
   const { locale } = useTranslation();
   const { ref, width, height } = useChartSize(640, 178, fillHeight);
   const [active, setActive] = useState<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
-  const gradientId = useId();
   const stack = kind === 'stacked-area';
   const metricBars = appearance === 'metric-bars' && !stack && series.length === 1 && series[0].type !== 'line';
-  const seriesGradient = stack || (!metricBars && series.every(s => s.type !== 'line'));
   const left = series.filter(s => stack || s.axis !== 'right');
   const right = stack ? [] : series.filter(s => s.axis === 'right');
   const bars = stack ? [] : series.filter(s => s.type !== 'line');
@@ -151,11 +150,17 @@ export function CartesianChart({ labels, series, kind = 'grouped', appearance, f
   const top = Math.min(24, height * 0.22), bottom = height - Math.min(27, height * 0.24);
   const inset = (max: number) => Math.max(33, axisLabel(max).length * 7 + 14);
   const x0 = inset(primary.max), x1 = Math.max(x0 + 10, width - (right.length ? inset(secondary.max) : 12));
-  const step = (x1 - x0) / labels.length;
-  const x = (index: number) => x0 + step * (index + 0.5);
+  const alignEndpoints = stack && labels.length > 1;
+  const step = (x1 - x0) / (alignEndpoints ? labels.length - 1 : labels.length);
+  const x = (index: number) => x0 + step * (alignEndpoints ? index : index + 0.5);
+  const hitBoundary = (index: number) => Math.max(x0, Math.min(x1, x(index) - step / 2));
   const y = (value: number, s?: ChartSeries) => bottom - (bottom - top) * value / (s?.axis === 'right' && !stack ? secondary.max : primary.max);
   const tick = (n: number, steps: number) => bottom - (bottom - top) * n / steps;
-  const labelEvery = Math.max(1, Math.ceil(labels.length / Math.max(2, Math.floor((x1 - x0) / 52))));
+  const labeledIndices = labels.flatMap((_, i) => axisLabels[i] ? [i] : []);
+  const lastLabel = labeledIndices.length - 1;
+  const labelEvery = Math.max(1, Math.ceil(labeledIndices.length / Math.max(2, Math.floor((x1 - x0) / 52))));
+  const visibleTicks = new Set(labeledIndices.filter((_, i) =>
+    i === 0 || i === lastLabel || (i % labelEvery === 0 && i <= lastLabel - labelEvery)));
   const barGroupWidth = Math.min(88, step * 0.68);
   const barSlot = barGroupWidth / Math.max(1, bars.length);
   const barWidth = Math.max(0.6, Math.min(48, barSlot * 0.83));
@@ -163,16 +168,16 @@ export function CartesianChart({ labels, series, kind = 'grouped', appearance, f
     label: s.label, color: metricBars ? 'var(--gb-metric-active)' : paint(s, i), text: [amount.format(valueAt(s, at)), s.axis === 'right' ? rightUnit : unit].filter(Boolean).join(' ')
   }));
   const accumulated = labels.map(() => 0);
+  const stackedValues = stack ? series.map(s => labels.map((_, i) => (accumulated[i] += valueAt(s, i)))) : [];
   const current = active ?? (appearance ? focused : null);
   const at = current !== null && current < labels.length ? current : null;
   const comparison = at !== null && appearance === 'annual-comparison' ? comparisonRows(series, at) : [];
   return <div className="gb-chart-series">
     <div className="gb-chart-plot" ref={ref} onMouseLeave={() => setActive(null)}>
       <svg viewBox={`0 0 ${width} ${height}`} height={height} role="group" aria-label={label || (locale === 'zh' ? '年度统计图' : 'Annual statistics')}>
-        {seriesGradient && <defs>{series.map((s, j) => <linearGradient key={s.label} id={gradientId + '-series-' + j} x2="0" y2="100%">
-          <stop stopColor={paint(s, j)} stopOpacity={stack ? .93 : 1} />
-          <stop offset="1" stopColor={paint(s, j)} stopOpacity={stack ? .72 : .79} />
-        </linearGradient>)}</defs>}
+        {at !== null && <rect className="gb-chart-hover-band" x={hitBoundary(at)} y={top}
+          width={hitBoundary(at + 1) - hitBoundary(at)} height={bottom - top}
+          fill="var(--stat-hover, #eaf5ff)" pointerEvents="none" aria-hidden="true" />}
         <text className="gb-chart-unit" x={x0} y="12">{unit}</text>
         {right.length > 0 && <text className="gb-chart-unit" x={x1} y="12" textAnchor="end">{rightUnit}</text>}
         {Array.from({ length: primary.steps + 1 }, (_, i) => <g key={i}>
@@ -186,15 +191,18 @@ export function CartesianChart({ labels, series, kind = 'grouped', appearance, f
         {series.map((s, j) => {
           const color = paint(s, j);
           if (stack) {
-            const before = [...accumulated];
-            labels.forEach((_, i) => { accumulated[i] += valueAt(s, i); });
-            const upper = labels.map((_, i) => [x(i), y(accumulated[i])]);
-            const lower = labels.map((_, i) => [x(i), y(before[i])]);
-            // Extend the end values over their half intervals so a single year still fills a band.
-            upper.unshift([x0, upper[0][1]]); upper.push([x1, upper[upper.length - 1][1]]);
-            lower.unshift([x0, lower[0][1]]); lower.push([x1, lower[lower.length - 1][1]]);
-            return <g key={s.label}><polygon fill={`url(#${gradientId}-series-${j})`} points={[...upper, ...lower.reverse()].map(p => p.join(',')).join(' ')} />
-              <polyline fill="none" stroke={color} strokeWidth="1.6" points={upper.map(p => p.join(',')).join(' ')} /></g>;
+            const upper = stackedValues[j].map((value, i) => [x(i), y(value)]);
+            const lower = labels.map((_, i) => [x(i), y(stackedValues[j - 1]?.[i] ?? 0)]);
+            // A single selected year has no adjacent sample to form an area.
+            if (labels.length === 1) {
+              upper.unshift([x0, upper[0][1]]); upper.push([x1, upper[0][1]]);
+              lower.unshift([x0, lower[0][1]]); lower.push([x1, lower[0][1]]);
+            }
+            return <g key={s.label}>
+              <polygon fill={color} fillOpacity={.83}
+                points={[...upper, ...lower.reverse()].map(point => point.join(',')).join(' ')} />
+              <polyline fill="none" stroke={color} strokeWidth="1.6" points={upper.map(p => p.join(',')).join(' ')} />
+            </g>;
           }
           if (s.type === 'line') return null;
           const position = bars.indexOf(s);
@@ -202,21 +210,23 @@ export function CartesianChart({ labels, series, kind = 'grouped', appearance, f
           return <g fill={color} key={s.label}>
             {labels.map((_, i) => <rect key={i} x={barCenter(i) - barWidth / 2}
               className={metricBars ? 'gb-metric-bar' + (at === i ? ' is-active' : '') : undefined}
-              fill={seriesGradient ? `url(#${gradientId}-series-${j})` : undefined}
               y={y(valueAt(s, i), s)} width={barWidth} height={bottom - y(valueAt(s, i), s)} rx={Math.min(2.5, barWidth / 4)} />)}
             {s.labelZero && labels.map((_, i) => s.values[i] === 0 &&
               <text key={i} x={barCenter(i)} y={bottom - 5} textAnchor="middle" fontSize="11" aria-hidden="true">0</text>)}
           </g>;
         })}
+        {stackedValues.map((values, j) => <g key={series[j].label} fill={paint(series[j], j)} aria-hidden="true">
+          {values.map((value, i) => <circle key={i} cx={x(i)} cy={y(value)} r="2.2" />)}
+        </g>)}
         {!stack && series.map((s, j) => s.type === 'line' && <g key={s.label} stroke={paint(s, j)}>
           <polyline fill="none" strokeWidth="2.2" strokeLinejoin="round" points={labels.map((_, i) => [x(i), y(valueAt(s, i), s)].join(',')).join(' ')} />
           {labels.map((_, i) => <circle key={i} cx={x(i)} cy={y(valueAt(s, i), s)} r="2.8" fill="var(--stat-panel, #112538)" strokeWidth="1.6" />)}
         </g>)}
         {at !== null && !metricBars && <line className="gb-chart-cursor" x1={x(at)} x2={x(at)} y1={top} y2={bottom} />}
         {labels.map((item, i) => <g key={i}>
-          {(i === 0 || i === labels.length - 1 || (i % labelEvery === 0 && i <= labels.length - 1 - labelEvery)) &&
-            <text className="gb-chart-tick" x={x(i)} y={height - 6} textAnchor="middle">{item}</text>}
-          <rect className="gb-chart-hit" x={x0 + step * i} y={top} width={step} height={bottom - top}
+          {visibleTicks.has(i) &&
+            <text className="gb-chart-tick" x={x(i)} y={height - 6} textAnchor="middle">{axisLabels[i]}</text>}
+          <rect className="gb-chart-hit" x={hitBoundary(i)} y={top} width={hitBoundary(i + 1) - hitBoundary(i)} height={bottom - top}
             fill="transparent" tabIndex={i === (at ?? 0) ? 0 : -1} role="img"
             onKeyDown={event => {
               if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -228,7 +238,7 @@ export function CartesianChart({ labels, series, kind = 'grouped', appearance, f
             }}
             aria-label={[item, ...tipRows(i).map(row => row.label + ' ' + row.text)].join('，')}
             onFocus={() => { setActive(i); setFocused(i); }} onBlur={() => { setActive(null); setFocused(null); }}
-            onMouseEnter={() => setActive(i)} onClick={() => setActive(i)} />
+            onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)} onClick={() => setActive(i)} />
         </g>)}
       </svg>
       {at !== null && (comparison.length
@@ -254,6 +264,22 @@ function ringPath(start: number, end: number, inner: number, outer: number) {
 type RingSlice = { key: string; item: ChartDatum; start: number; end: number; inner: number; outer: number; color: string; opacity: number; parent?: string };
 type DonutProps = DistributionProps & { interactiveLegend?: boolean };
 type RingProps = DistributionProps<ChartBranch> & { variant: 'pie' | 'donut' | 'sunburst'; interactiveLegend?: boolean };
+
+function highlightFill(color: string) {
+  return `color-mix(in srgb, ${color} 88%, var(--stat-hover, #eaf5ff))`;
+}
+
+function RingArtwork({ slices, active }: { slices: RingSlice[]; active?: RingSlice }) {
+  // Paint the raised slice last. The separate hit paths keep their original
+  // boundaries and keyboard order even where the inner and outer rings meet.
+  const paintOrder = active ? [...slices.filter(slice => slice !== active), active] : slices;
+  return <g aria-hidden="true" pointerEvents="none" stroke="var(--stat-panel, #fff)">
+    {paintOrder.map(slice => <path key={slice.key} className="gb-ring-slice" data-active={slice === active}
+      d={ringPath(slice.start, slice.end, slice.inner, slice.outer)}
+      fill={slice === active ? highlightFill(slice.color) : slice.color} fillOpacity={slice.opacity}
+      strokeWidth={Math.min(1.6, (slice.end - slice.start) * 12)} />)}
+  </g>;
+}
 
 function RingCenter({ total, caption }: { total: number; caption: string }) {
   return <g className="gb-ring-center" pointerEvents="none" textAnchor="middle">
@@ -314,13 +340,10 @@ function InteractiveDonut({ data, slices, total, title, unit }: {
     <div className="gb-chart-wheel">
       <svg viewBox="0 0 200 200" role="group" aria-label={title}>
         {!total && <circle cx="100" cy="100" r="77" fill="none" stroke="var(--stat-grid, #2b4357)" strokeWidth="32" />}
+        <RingArtwork slices={slices} active={activeSlice} />
         {slices.map(s => <path key={s.item.label} className="gb-chart-sector" data-source={s.item.label}
-          data-active={current ? s.item === current : undefined} d={ringPath(s.start, s.end, s.inner, s.outer)}
-          fill={s.color} stroke="var(--stat-panel, #112538)" strokeWidth={Math.min(1.7, (s.end - s.start) * 12)}
+          d={ringPath(s.start, s.end, s.inner, s.outer)} fill="transparent"
           tabIndex={0} role="button" aria-label={describe(s.item)} {...inspect(s.item.label)} />)}
-        {activeSlice && <circle className="gb-ring-pointer" pointerEvents="none" aria-hidden="true"
-          cx={100 + Math.sin(angle) * 94} cy={100 - Math.cos(angle) * 94} r="4.2"
-          fill={activeSlice.color} stroke="var(--stat-ink, #e6f2fa)" strokeWidth="1.5" />}
         <RingCenter total={total} caption={[zh ? '合计' : 'Total', unit].filter(Boolean).join(' ')} />
       </svg>
       {/* Size the tooltip track before hover, so wrapped text cannot push a narrow legend away from the pointer. */}
@@ -365,7 +388,7 @@ function RingChart({ data, unit = '', label, variant, interactiveLegend = false 
       children.forEach((child, i) => {
         const childEnd = childCursor + (end - cursor) * child.value / childTotal;
         slices.push({ key: index + '-' + i, item: child, start: childCursor, end: childEnd, inner: 66, outer: 93,
-          color: child.color ?? color, opacity: [0.68, 0.88, 0.53, 0.78][i % 4], parent: item.label });
+          color: child.color ?? color, opacity: child.color ? 1 : [0.68, 0.88, 0.53, 0.78][i % 4], parent: item.label });
         childCursor = childEnd;
       });
     }
@@ -374,19 +397,21 @@ function RingChart({ data, unit = '', label, variant, interactiveLegend = false 
   const focused = slices.find(s => s.key === active);
   const title = label || (locale === 'zh' ? '构成占比' : 'Distribution');
   if (interactiveLegend) return <InteractiveDonut data={data} slices={slices} total={total} title={title} unit={unit} />;
-  return <div className="gb-chart-ring" onMouseLeave={() => setActive(null)}>
+  return <div className="gb-chart-ring">
     <div className="gb-chart-wheel">
       <svg viewBox="0 0 200 200" role="group" aria-label={title}>
-        {slices.map(s => <path key={s.key} className="gb-chart-sector" d={ringPath(s.start, s.end, s.inner, s.outer)}
-          fill={s.color} fillOpacity={s.opacity} stroke={s.key === active ? 'var(--stat-ink, #e6f2fa)' : 'var(--stat-panel, #112538)'}
-          strokeWidth={Math.min(s.key === active ? 2 : 1.6, (s.end - s.start) * 12)}
+        <RingArtwork slices={slices} active={focused} />
+        {slices.map(s => <path key={s.key} className="gb-chart-sector"
+          d={ringPath(s.start, s.end, s.inner, s.outer)} fill="transparent"
           tabIndex={0} role="img" aria-label={[s.parent, s.item.label, amount.format(s.item.value) + ' ' + unit].filter(Boolean).join('，')}
-          onMouseEnter={() => setActive(s.key)} onClick={() => setActive(s.key)} onFocus={() => setActive(s.key)} onBlur={() => setActive(null)} />)}
+          onMouseEnter={() => setActive(s.key)} onMouseLeave={() => setActive(null)} onClick={() => setActive(s.key)} onFocus={() => setActive(s.key)} onBlur={() => setActive(null)} />)}
         {!hierarchical && variant !== 'pie' && <RingCenter total={total}
           caption={[locale === 'zh' ? '合计' : 'Total', unit].filter(Boolean).join(' ')} />}
       </svg>
     </div>
-    <div className="gb-ring-legend">{data.map((d, i) => <span key={d.label} onMouseEnter={() => setActive(String(i))}>
+    <div className="gb-ring-legend">{data.map((d, i) => <span key={d.label}
+      data-active={focused?.parent === d.label || focused?.key === String(i)}
+      onMouseEnter={() => setActive(String(i))} onMouseLeave={() => setActive(null)}>
       <i style={{ background: paint(d, i) }} /><span title={d.label}>{d.label}</span><b>{percentage(positive(d.value), total)}</b>
     </span>)}</div>
     {focused && <ChartTip title={focused.parent ?? title} rows={[{ label: focused.item.label, color: focused.color,
@@ -425,7 +450,6 @@ function pack(items: WeightedItem[], x: number, y: number, w: number, h: number)
 
 export function TreemapChart({ data, unit = '', label, fillHeight = false }: DistributionProps & { fillHeight?: boolean }) {
   const { locale } = useTranslation();
-  const gradientId = useId();
   const { ref, width, height } = useChartSize(360, 182, fillHeight);
   const [active, setActive] = useState<number | null>(null);
   const total = sum(data);
@@ -433,27 +457,32 @@ export function TreemapChart({ data, unit = '', label, fillHeight = false }: Dis
   const sorted = data.map((item, index) => ({ item, index })).filter(entry => entry.item.value > 0).sort((a, b) => b.item.value - a.item.value);
   const tiles = pack(sorted, 0, 0, width, height);
   const hovered = tiles.find(tile => tile.index === active);
+  const paintOrder = hovered ? [...tiles.filter(tile => tile !== hovered), hovered] : tiles;
   const title = label || (locale === 'zh' ? '数据分布' : 'Data distribution');
-  return <div ref={ref} className="gb-chart-tree" onMouseLeave={() => setActive(null)}>
+  return <div ref={ref} className="gb-chart-tree">
     <svg viewBox={`0 0 ${width} ${height}`} height={height} role="group" aria-label={title}>
-      {tiles.map(({ item, index, x, y, w, h }) => {
+      {paintOrder.map(({ item, index, x, y, w, h }) => {
         const nameWidth = Array.from(item.label).reduce((n, ch) => n + (ch.charCodeAt(0) > 255 ? 14 : 7.8), 0);
         const showLabel = w > nameWidth + 14 && h > 25;
         const showRatio = w > 47 && h > 43;
-        const id = gradientId + '-tile-' + index;
-        return <g key={item.label} className="gb-chart-tile" data-hue={chartHues[index % chartHues.length]}
-          style={{ color: paint(item, index) }} tabIndex={0} role="img"
-          aria-label={[item.label, amount.format(item.value), unit, percentage(item.value, total)].filter(Boolean).join(' ')}
-          onMouseEnter={() => setActive(index)} onClick={() => setActive(index)} onFocus={() => setActive(index)} onBlur={() => setActive(null)}>
-          <defs><linearGradient id={id} x1="0" x2="100%" y1="0" y2="100%">
-            <stop stopColor="color-mix(in srgb, currentColor 92%, white)" /><stop offset="1" stopColor="currentColor" />
-          </linearGradient></defs>
+        const color = paint(item, index);
+        const isActive = index === active;
+        // Cap the expansion at four pixels per side on large tiles.
+        const scale = isActive ? 1 + Math.min(0.055, 8 / Math.max(w, h)) : 1;
+        return <g key={item.label} className="gb-tile-shape" data-hue={chartHues[index % chartHues.length]}
+          data-active={isActive} pointerEvents="none" aria-hidden="true"
+          style={{ color: isActive ? highlightFill(color) : color, scale }}>
           <rect x={x + 1} y={y + 1} width={Math.max(0, w - 2)} height={Math.max(0, h - 2)} rx="3"
-            fill={`url(#${id})`} stroke={index === active ? 'var(--gb-tile-text)' : 'none'} strokeOpacity=".52" strokeWidth="1.5" />
+            fill="currentColor" />
           {showLabel && <text x={x + 8} y={y + (showRatio ? h / 2 - 1 : h / 2 + 5)}>{item.label}</text>}
           {showRatio && <text className="gb-tile-ratio" x={x + 8} y={y + h / 2 + (showLabel ? 19 : 5)}>{percentage(item.value, total)}</text>}
         </g>;
       })}
+      {tiles.map(({ item, index, x, y, w, h }) => <rect key={item.label} className="gb-chart-tile"
+        x={x} y={y} width={w} height={h} fill="transparent" tabIndex={0} role="img"
+        aria-label={[item.label, amount.format(item.value), unit, percentage(item.value, total)].filter(Boolean).join(' ')}
+        onMouseEnter={() => setActive(index)} onMouseLeave={() => setActive(null)} onClick={() => setActive(index)}
+        onFocus={() => setActive(index)} onBlur={() => setActive(null)} />)}
     </svg>
     {hovered && <ChartTip title={title} rows={[{ label: hovered.item.label, color: paint(hovered.item, hovered.index),
       text: [amount.format(hovered.item.value), unit].filter(Boolean).join(' ') }]} anchor={(hovered.x + hovered.w / 2) / width} />}
