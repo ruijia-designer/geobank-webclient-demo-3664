@@ -27,7 +27,7 @@ type SeriesProps = {
   label?: string;
 };
 
-const chartHues = ['blue', 'teal', 'coral', 'violet', 'green', 'rose', 'indigo', 'aqua'];
+const chartHues = ['blue', 'teal', 'slate', 'violet', 'green', 'periwinkle', 'indigo', 'aqua'];
 export const chartColors = chartHues.map(color => `var(--gb-series-${color})`);
 const paint = (item: { color?: string }, index: number) => item.color ?? chartColors[index % chartColors.length];
 const positive = (value: number | undefined) => Number.isFinite(value) ? Math.max(0, value ?? 0) : 0;
