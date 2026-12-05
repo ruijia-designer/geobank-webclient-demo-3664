@@ -1,6 +1,6 @@
 import type { Dispatch,SetStateAction } from 'react';
 export type Role='admin'|'ordinary';
-export type Page='overview'|'results'|'search'|'approval'|'baseline'|'admin'|'login'|'statistics';
+export type Page='overview'|'results'|'search'|'approval'|'baseline'|'admin'|'login'|'statistics'|'governance';
 export interface ProjectMapDetails {
  fullFoldAreaKm2?:number;
  acquisition?:{shotCount?:number;coverageCount?:number;binSizeMeters?:[number,number];maxOffsetKm?:number;shotTraceDensity?:number};

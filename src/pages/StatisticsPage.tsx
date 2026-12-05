@@ -1,10 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
-import { Activity, AudioLines, Building2, CalendarRange, Database, Files, FolderCheck, FolderClock,
-  Folders, Layers, LayoutDashboard, MapPin, Mountain, Radar, RotateCcw, Route, Scan, Waypoints } from 'lucide-react';
+import { Activity, AudioLines, Building2, Database, Files, FolderCheck, FolderClock,
+  Folders, Layers, LayoutDashboard, Mountain, Radar, Route, Scan, Waypoints } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { SingleSelect } from '../components/SingleSelect';
 import type { Role } from '../types';
-import { basins, records, sections, years } from './statistics/data';
+import { sections } from './statistics/data';
+import { allProjects, matchesProjectFilters, ProjectFilterFields, StatisticsFilters, useStatisticsScope } from './statistics/StatisticsFilters';
+import type { ProjectFilters } from './statistics/StatisticsFilters';
 import type { Section, StatRecord } from './statistics/data';
 import { formatValue, storageUnit, sumBy, total, useStatText, volume } from './statistics/presentation';
 import { SpecialtyPanels, SummaryPanels } from './statistics/StatisticsPanels';
@@ -19,20 +21,21 @@ const menu: Record<Report, LucideIcon> = {
 type SummarySymbol = 'projects' | 'storage' | 'clients' | 'contractors' | 'owners';
 type Kpi = [label: string, value: number, unit: string, icon: LucideIcon | SummarySymbol];
 
-function Metrics({ rows, section }: { rows: StatRecord[]; section: Report }) {
+function Metrics({ rows, section, governance = false }: { rows: StatRecord[]; section: Report; governance?: boolean }) {
   const t = useStatText();
   const isSummary = section === '主页';
   const [value, unit] = storageUnit(sumBy(rows, volume));
   const amount: Kpi = ['数据量', value, unit, isSummary ? 'storage' : Database];
-  const project: Kpi = ['项目数', rows.length, '项', isSummary ? 'projects' : Folders];
+  const project: Kpi = ['项目数', rows.length, '个', isSummary ? 'projects' : Folders];
   const distinct = (key: 'owner' | 'contractor' | 'client') => new Set(rows.map(r => r[key])).size;
   const owners: Kpi = ['归属单位', distinct('owner'), '家', isSummary ? 'owners' : Building2];
   let cards: Kpi[];
   if (isSummary) {
     cards = [project, amount, ['甲方', distinct('client'), '家', 'clients'], ['承包商', distinct('contractor'), '家', 'contractors'], owners];
-  } else if (section === '井筒' || section === '非地震') {
+  } else if (governance || section === '井筒' || section === '非地震') {
     const filed = rows.filter(r => r.archived).length;
-    cards = [project, amount, ['已归档项目', filed, '项', FolderCheck], ['待归档项目', rows.length - filed, '项', FolderClock], owners];
+    cards = [project, amount, ['已归档项目', filed, '个', FolderCheck], ['待归档项目', rows.length - filed, '个', FolderClock]];
+    if (!governance) cards.push(owners);
   } else {
     const length = section === '采集' ? '测线长度' : section + '长度';
     const area = section === '采集' ? '施工面积' : section + '面积';
@@ -54,19 +57,56 @@ function Metrics({ rows, section }: { rows: StatRecord[]; section: Report }) {
     </div>)}</dl>;
 }
 
-export default function StatisticsPage({ role }: { role: Role }) {
+function GovernanceReport({ role }: { role: Role }) {
+  const t = useStatText();
+  const scope = useStatisticsScope(role);
+  const [section, setSection] = useState<Section>('采集');
+  const [status, setStatus] = useState('all');
+  const rows = useMemo(() => scope.rows.filter(row => row.section === section &&
+    (status === 'all' || row.archived === (status === 'archived'))), [scope.rows, section, status]);
+  const reset = () => { scope.reset(); setSection('采集'); setStatus('all'); };
+  return <main className="stat-page" data-theme="light" aria-label={t('数据治理报告')}>
+    <h1 className="stat-page-heading">{t('数据治理报告')}</h1>
+    <div className="stat-workspace">
+      <div className="stat-content stat-content-governance">
+        <StatisticsFilters scope={scope} onReset={reset}
+          typeControl={<label><span>{t('类型')}</span>
+            <SingleSelect className="stat-select" aria-label={t('类型')} value={section}
+              onChange={e => setSection(e.target.value as Section)}>
+              {sections.map(name => <option key={name} value={name}>{t(name)}</option>)}
+            </SingleSelect>
+          </label>}
+          statusControl={<label><span>{t('状态')}</span>
+            <SingleSelect className="stat-select" aria-label={t('状态')} value={status}
+              onChange={e => setStatus(e.target.value)}>
+              <option value="all">{t('全部')}</option><option value="archived">{t('已归档')}</option>
+              <option value="unarchived">{t('未归档')}</option>
+            </SingleSelect>
+          </label>} />
+        <Metrics rows={rows} section={section} governance />
+        <ProjectMatrix title={t('{name}项目列表', { name: t(section) })} section={section} rows={rows} />
+      </div>
+    </div>
+  </main>;
+}
+
+export default function StatisticsPage({ role, governance = false }: { role: Role; governance?: boolean }) {
+  return governance ? <GovernanceReport role={role} /> : <Dashboard role={role} />;
+}
+
+function Dashboard({ role }: { role: Role }) {
   const t = useStatText();
   const [section, setSection] = useState<Report>('主页');
-  const [basin, setBasin] = useState(basins[0]);
-  const [start, setStart] = useState(years[0]);
-  const [end, setEnd] = useState(years[years.length - 1]);
+  const scope = useStatisticsScope(role);
   const scroll = useRef<HTMLDivElement>(null);
-  const range = useMemo(() => years.filter(y => y >= start && y <= end), [start, end]);
-  const inventoryRows = useMemo(() => records.filter(row =>
-    (!basin || row.basin === basin) && (role === 'admin' || row.archived)), [basin, role]);
-  const rows = useMemo(() => inventoryRows.filter(row =>
-    row.year >= start && row.year <= end && (section === '主页' || row.section === section)), [inventoryRows, start, end, section]);
-  const reset = () => { setBasin(basins[0]); setStart(years[0]); setEnd(years[years.length - 1]); };
+  const [filtersBySection, setFiltersBySection] = useState<Partial<Record<Section, ProjectFilters>>>({});
+  const seismic = section === '采集' || section === '处理' || section === '解释';
+  const filters = seismic ? filtersBySection[section] ?? allProjects : allProjects;
+  const sectionRows = useMemo(() => section === '主页' ? scope.rows : scope.rows.filter(row => row.section === section), [scope.rows, section]);
+  const rows = useMemo(() => seismic ? sectionRows.filter(row => matchesProjectFilters(row, filters)) : sectionRows, [sectionRows, seismic, filters]);
+  const setFilters = (next: ProjectFilters) => {
+    if (seismic) setFiltersBySection(previous => ({ ...previous, [section]: next }));
+  };
   const reports: Report[] = ['主页', ...sections];
   return <main className="stat-page" data-theme="light" data-section={section === '非地震' ? 'non-seismic' : undefined}>
     <h1 className="stat-page-heading">{t('统计分析')}</h1>
@@ -83,28 +123,12 @@ export default function StatisticsPage({ role }: { role: Role }) {
       </nav>
     </aside>
     <div className="stat-workspace" ref={scroll}>
-      <div className={section === '主页' ? 'stat-content stat-content-summary' : 'stat-content'}>
-        <div className="card stat-filters" role="group" aria-label={t('统计工具栏')}>
-          <label><MapPin size={16} aria-hidden="true" /><span>{t('地区')}</span>
-            <SingleSelect className="stat-select stat-region" value={basin} aria-label={t('地区')} onChange={e => setBasin(e.target.value)}>
-              <option value="">{t('全部盆地')}</option>{basins.map(b => <option key={b} value={b}>{t(b)}</option>)}
-            </SingleSelect>
-          </label>
-          <div className="stat-range"><CalendarRange size={16} aria-hidden="true" /><span>{t('年份')}</span>
-            <SingleSelect className="stat-select" aria-label={t('起始年份')} value={start}
-              onChange={e => { const y = Number(e.target.value); setStart(y); setEnd(Math.max(y, end)); }}>
-              {years.map(y => <option key={y}>{y}</option>)}
-            </SingleSelect><span className="stat-range-join">{t('至')}</span>
-            <SingleSelect className="stat-select" aria-label={t('结束年份')} value={end}
-              onChange={e => { const y = Number(e.target.value); setEnd(y); setStart(Math.min(y, start)); }}>
-              {years.map(y => <option key={y}>{y}</option>)}
-            </SingleSelect>
-          </div>
-          <button type="button" className="button stat-reset" onClick={reset}><RotateCcw size={15} />{t('重置')}</button>
-        </div>
+      <div className={section === '主页' ? 'stat-content stat-content-summary' : 'stat-content stat-content-specialty'}>
+        <StatisticsFilters scope={scope} matchProjectWidths={section === '主页'} onReset={() => { scope.reset(); setFilters(allProjects); }}
+          projectControls={seismic && <ProjectFilterFields section={section} rows={sectionRows} values={filters} onChange={setFilters} />} />
         <Metrics rows={rows} section={section} />
-        {section === '主页' ? <SummaryPanels rows={rows} inventoryRows={inventoryRows} years={range} basin={basin} /> :
-          <><SpecialtyPanels key={section} rows={rows} section={section} years={range} /><ProjectMatrix rows={rows} /></>}
+        {section === '主页' ? <SummaryPanels rows={rows} inventoryRows={scope.inventoryRows} years={scope.range} basin={scope.basin} /> :
+          <SpecialtyPanels key={section} rows={rows} section={section} years={scope.range} />}
       </div>
     </div>
   </main>;

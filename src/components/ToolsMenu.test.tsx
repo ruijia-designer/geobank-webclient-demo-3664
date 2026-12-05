@@ -7,6 +7,7 @@ import type { Route } from '../types';
 
 const resultsRoute:Route={page:'results',projectId:'current'};
 const onOpen=vi.fn();
+const onOpenReport=vi.fn();
 
 beforeEach(()=>{
   sessionStorage.removeItem('geobank-demo-locale');
@@ -21,7 +22,7 @@ describe('工具菜单的本地成果空态预览',()=>{
     const onToggle=vi.fn();
     function Harness(){
       const [active,setActive]=useState(false);
-      return <ToolsMenu route={resultsRoute} onOpen={onOpen} resultsPreview={{active,onToggle:()=>{onToggle();setActive(value=>!value);}}}/>;
+      return <ToolsMenu route={resultsRoute} onOpen={onOpen} onOpenReport={onOpenReport} resultsPreview={{active,onToggle:()=>{onToggle();setActive(value=>!value);}}}/>;
     }
     const href=window.location.href;
     render(<Harness/>);
@@ -40,7 +41,7 @@ describe('工具菜单的本地成果空态预览',()=>{
 
   it('按钮参与方向键、Home、End和Escape菜单导航',async()=>{
     const user=userEvent.setup(),onToggle=vi.fn();
-    render(<ToolsMenu route={resultsRoute} onOpen={onOpen} resultsPreview={{active:false,onToggle}}/>);
+    render(<ToolsMenu route={resultsRoute} onOpen={onOpen} onOpenReport={onOpenReport} resultsPreview={{active:false,onToggle}}/>);
     const trigger=screen.getByRole('button',{name:'工具'});
     trigger.focus();
     await user.keyboard('{ArrowUp}');
@@ -64,14 +65,17 @@ describe('工具菜单的本地成果空态预览',()=>{
 
   it('非成果页面或未提供预览控制时仅显示数据治理报告及其说明',async()=>{
     const user=userEvent.setup();
-    const {rerender}=render(<ToolsMenu route={{page:'overview'}} onOpen={onOpen} resultsPreview={{active:false,onToggle:vi.fn()}}/>);
+    const {rerender}=render(<ToolsMenu route={{page:'overview'}} onOpen={onOpen} onOpenReport={onOpenReport} resultsPreview={{active:false,onToggle:vi.fn()}}/>);
     await user.click(screen.getByRole('button',{name:'工具'}));
     expect(screen.getAllByRole('menuitem')).toHaveLength(1);
     const report = screen.getByRole('menuitem',{name:'数据治理报告'});
-    expect(report).toHaveAttribute('aria-disabled','true');
+    expect(report).toBeEnabled();
     expect(report).toHaveAccessibleDescription('支持采集、处理、解释、井筒、非地震五类项目治理结果查看，一键生成并导出数据治理报告。');
     expect(screen.queryByRole('menuitem',{name:'预览无权限页面'})).not.toBeInTheDocument();
-    rerender(<ToolsMenu route={resultsRoute} onOpen={onOpen}/>);
+    await user.click(report);
+    expect(onOpenReport).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    rerender(<ToolsMenu route={resultsRoute} onOpen={onOpen} onOpenReport={onOpenReport}/>);
     await user.click(screen.getByRole('button',{name:'工具'}));
     expect(screen.getAllByRole('menuitem')).toHaveLength(1);
   });
@@ -79,7 +83,7 @@ describe('工具菜单的本地成果空态预览',()=>{
   it('生产环境不展示预览入口',async()=>{
     vi.stubEnv('DEV',false);
     const user=userEvent.setup();
-    render(<ToolsMenu route={resultsRoute} onOpen={onOpen} resultsPreview={{active:true,onToggle:vi.fn()}}/>);
+    render(<ToolsMenu route={resultsRoute} onOpen={onOpen} onOpenReport={onOpenReport} resultsPreview={{active:true,onToggle:vi.fn()}}/>);
     await user.click(screen.getByRole('button',{name:'工具'}));
     expect(screen.getAllByRole('menuitem')).toEqual([screen.getByRole('menuitem',{name:'数据治理报告'})]);
     expect(screen.queryByRole('menuitem',{name:'退出无权限预览'})).not.toBeInTheDocument();

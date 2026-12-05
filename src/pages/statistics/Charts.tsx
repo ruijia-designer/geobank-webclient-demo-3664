@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from '../../i18n';
 import './Charts.css';
 
@@ -9,7 +9,9 @@ export type ChartSeries = {
   type?: 'bar' | 'line';
   axis?: 'left' | 'right';
   labelZero?: boolean;
-  dimensionKey?: string;
+  cumulativeOf?: ChartSeries;
+  /** Standalone cumulative line without an annual counterpart in the chart. */
+  cumulativeTotal?: boolean;
 };
 
 export type ChartDatum = { label: string; value: number; color?: string };
@@ -18,13 +20,13 @@ export type ChartBranch = ChartDatum & { children?: ChartDatum[] };
 type DistributionProps<T extends ChartDatum = ChartDatum> = { data: T[]; unit?: string; label?: string };
 type SeriesProps = {
   labels: string[];
-  axisLabels?: string[];
   series: ChartSeries[];
-  kind?: 'grouped' | 'stacked-area';
-  appearance?: 'annual-comparison' | 'metric-bars';
-  fillHeight?: boolean;
+  kind?: 'grouped' | 'stacked-bars' | 'stacked-area';
+  metricBars?: boolean;
   unit?: string;
   rightUnit?: string;
+  axisTitle?: string;
+  rightAxisTitle?: string;
   label?: string;
 };
 
@@ -71,74 +73,85 @@ function EmptyChart() {
 }
 
 type TipLine = { label: string; text: string; color: string };
-function ChartTip({ title, rows, anchor }: { title: string; rows: TipLine[]; anchor: number }) {
+function placeTooltip(anchor: number) {
   const right = anchor > 0.5;
-  const offset = Math.min(82, Math.max(3, (right ? 1 - anchor : anchor) * 100 + 1));
-  return <div className="gb-chart-tip" aria-hidden="true" style={right ? { right: offset + '%' } : { left: offset + '%' }}>
-    <strong>{title}</strong>
-    {rows.map((row, i) => <div key={i}><i style={{ background: row.color }} /><span>{row.label}</span><b>{row.text}</b></div>)}
+  const distance = (right ? 1 - anchor : anchor) * 100;
+  const offset = `clamp(0px, calc(${distance}% + 7px), max(0px, calc(100% - var(--gb-tip-width))))`;
+  return right ? { right: offset } : { left: offset };
+}
+
+function ChartTip({ title, rows, anchor }: { title: string; rows: TipLine[]; anchor: number }) {
+  return <div className="gb-chart-tip gb-chart-list-tip" aria-hidden="true" style={placeTooltip(anchor)}>
+    <strong className="gb-chart-tip-title">{title}</strong>
+    <dl>{rows.map((row, i) => <Fragment key={i}>
+      <dt><i aria-hidden="true" style={{ background: row.color }} />{row.label}</dt>
+      <dd>{row.text}</dd>
+    </Fragment>)}</dl>
   </div>;
 }
 
-type ComparisonRow = { key: string; label: string; annual: number; cumulative: number; barColor: string; lineColor: string };
+type ComparisonRow = {
+  annual?: ChartSeries;
+  cumulative: ChartSeries;
+  annualColor?: string;
+  lineColor: string;
+};
 
-function comparisonRows(series: ChartSeries[], at: number): ComparisonRow[] {
-  const rows: ComparisonRow[] = [];
-  for (const [index, bar] of series.entries()) {
-    if (bar.type === 'line' || !bar.dimensionKey) continue;
-    const lineIndex = series.findIndex(s => s.dimensionKey === bar.dimensionKey && s.type === 'line');
-    if (lineIndex < 0) continue;
-    const line = series[lineIndex];
-    rows.push({ key: bar.dimensionKey, label: bar.label, annual: valueAt(bar, at), cumulative: valueAt(line, at),
-      barColor: paint(bar, index), lineColor: paint(line, lineIndex) });
-  }
-  return rows.length * 2 === series.length ? rows : [];
+function ComparisonValue({ value, color, line }: { value: number; color?: string; line?: boolean }) {
+  return <>
+    <td className="gb-comparison-marker">{color && <i aria-hidden="true"
+      className={line ? 'gb-line-key' : undefined} style={{ backgroundColor: color }} />}</td>
+    <td className="gb-comparison-value"><b>{amount.format(value)}</b></td>
+  </>;
 }
 
-function ComparisonTip({ year, anchor, unit, rightUnit, rows }: {
-  year: string; anchor: number; unit: string; rightUnit: string; rows: ComparisonRow[];
+function ComparisonTip({ year, index, anchor, rows }: {
+  year: string; index: number; anchor: number; rows: ComparisonRow[];
 }) {
   const { locale } = useTranslation();
   const zh = locale === 'zh';
-  const right = anchor > 0.5;
-  const gap = (right ? 1 - anchor : anchor) * 100;
-  const offset = `clamp(0px, calc(${gap}% + 7px), max(0px, calc(100% - var(--gb-comparison-width))))`;
-  return <div className="gb-chart-tip gb-comparison-tip" aria-hidden="true" style={right ? { right: offset } : { left: offset }}>
-    <strong>{year}</strong>
+  return <div className="gb-chart-tip gb-comparison-tip" aria-hidden="true" style={placeTooltip(anchor)}>
+    <header className="gb-chart-tip-title"><strong>{year}</strong></header>
     <table>
-      <thead><tr><td /><th scope="col" title={unit}>{zh ? '当年' : 'Annual'}</th>
-        <th scope="col" title={rightUnit}>{zh ? '累计' : 'Cumulative'}</th></tr></thead>
-      <tbody>{rows.map(row => <tr key={row.key}><th scope="row">{row.label}</th>
-        <td><i style={{ backgroundColor: row.barColor }} />{amount.format(row.annual)}</td>
-        <td><i className="gb-comparison-line" style={{ backgroundColor: row.lineColor }} />{amount.format(row.cumulative)}</td>
+      <thead><tr><td /><th colSpan={2}>{zh ? '当年' : 'Annual'}</th><th colSpan={2}>{zh ? '累积' : 'Cumulative'}</th></tr></thead>
+      <tbody>{rows.map(({ annual, cumulative, annualColor, lineColor }) => <tr key={cumulative.label}>
+        <th scope="row"><span>{annual?.label ?? cumulative.label}</span></th>
+        {annual ? <ComparisonValue value={valueAt(annual, index)} color={annualColor} line={annual.type === 'line'} />
+          : <td colSpan={2} />}
+        <ComparisonValue value={valueAt(cumulative, index)} color={lineColor} line />
       </tr>)}</tbody>
     </table>
   </div>;
 }
 
-// Select a round tick interval, retaining scale for fractional units such as PB.
+// Dual axes share four intervals so regrouping bars cannot rescale their companion lines.
+const axisIntervals = 4;
 function axisScale(maximum: number, integer: boolean) {
-  if (!(maximum > 0)) return { max: 4, steps: 4 };
-  const target = maximum / 4;
+  if (!(maximum > 0)) return { interval: 1, steps: axisIntervals };
+  const target = maximum / axisIntervals;
   const base = 10 ** Math.floor(Math.log10(target));
   const factor = [1, 2, 2.5, 5, 10].find(value => value * base >= target) ?? 10;
   const interval = integer ? Math.max(1, Math.ceil(factor * base)) : factor * base;
   const steps = Math.ceil(maximum / interval);
-  return { max: steps * interval, steps };
+  return { interval, steps };
 }
 
-export function CartesianChart({ labels, axisLabels = labels, series, kind = 'grouped', appearance, fillHeight = false, unit = '', rightUnit = '', label }: SeriesProps) {
+export function CartesianChart({ labels, series, kind = 'grouped', metricBars = false, unit = '', rightUnit = '', axisTitle = unit, rightAxisTitle = rightUnit, label }: SeriesProps) {
   const { locale } = useTranslation();
-  const { ref, width, height } = useChartSize(640, 178, fillHeight);
+  const { ref, width, height } = useChartSize(640, 178, true);
   const [active, setActive] = useState<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
   const stack = kind === 'stacked-area';
-  const metricBars = appearance === 'metric-bars' && !stack && series.length === 1 && series[0].type !== 'line';
+  const stackedBars = kind === 'stacked-bars';
   const left = series.filter(s => stack || s.axis !== 'right');
   const right = stack ? [] : series.filter(s => s.axis === 'right');
   const bars = stack ? [] : series.filter(s => s.type !== 'line');
-  const chartValues = (collection: ChartSeries[]) => labels.flatMap((_, index) =>
-    stack ? [collection.reduce((n, s) => n + valueAt(s, index), 0)] : collection.map(s => valueAt(s, index)));
+  const chartValues = (collection: ChartSeries[]) => labels.flatMap((_, i) => {
+    if (stack) return [collection.reduce((n, s) => n + valueAt(s, i), 0)];
+    if (!stackedBars) return collection.map(s => valueAt(s, i));
+    const barTotal = collection.reduce((n, s) => n + (s.type === 'line' ? 0 : valueAt(s, i)), 0);
+    return [barTotal, ...collection.filter(s => s.type === 'line').map(s => valueAt(s, i))];
+  });
   const values = chartValues(left), secondValues = chartValues(right);
   if (!labels.length || ![...values, ...secondValues].some(value => value > 0)) {
     return <div className="gb-chart-series"><div className="gb-chart-plot" ref={ref}><EmptyChart /></div></div>;
@@ -147,49 +160,74 @@ export function CartesianChart({ labels, axisLabels = labels, series, kind = 'gr
   const secondary = axisScale(Math.max(0, ...secondValues), secondValues.every(Number.isInteger));
   const compact = new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en', { notation: 'compact', maximumFractionDigits: 2 });
   const axisLabel = (n: number) => Math.abs(n) >= 10000 ? compact.format(n) : amount.format(n);
-  const top = Math.min(24, height * 0.22), bottom = height - Math.min(27, height * 0.24);
-  const inset = (max: number) => Math.max(33, axisLabel(max).length * 7 + 14);
-  const x0 = inset(primary.max), x1 = Math.max(x0 + 10, width - (right.length ? inset(secondary.max) : 12));
+  const steps = right.length ? axisIntervals : primary.steps;
+  const top = Math.min(27, height * 0.22), bottom = height - Math.min(27, height * 0.24);
+  const ticks = Array.from({ length: steps + 1 }, (_, i) => bottom - (bottom - top) * i / steps);
+  const axisInset = (title: string, interval: number) => {
+    const texts = [title, ...ticks.map((_, i) => axisLabel(i * interval))];
+    const textWidth = (text: string) => Array.from(text).reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 12 : 7), 0);
+    return Math.max(32, ...texts.map(text => textWidth(text) + 12));
+  };
+  const x0 = axisInset(axisTitle, primary.interval);
+  const rightInset = right.length ? axisInset(rightAxisTitle, secondary.interval) : 16;
+  const x1 = Math.max(x0 + 10, width - rightInset);
   const alignEndpoints = stack && labels.length > 1;
   const step = (x1 - x0) / (alignEndpoints ? labels.length - 1 : labels.length);
   const x = (index: number) => x0 + step * (alignEndpoints ? index : index + 0.5);
   const hitBoundary = (index: number) => Math.max(x0, Math.min(x1, x(index) - step / 2));
-  const y = (value: number, s?: ChartSeries) => bottom - (bottom - top) * value / (s?.axis === 'right' && !stack ? secondary.max : primary.max);
-  const tick = (n: number, steps: number) => bottom - (bottom - top) * n / steps;
-  const labeledIndices = labels.flatMap((_, i) => axisLabels[i] ? [i] : []);
+  const y = (value: number, s?: ChartSeries) => bottom - (bottom - top) * value /
+    (steps * (s?.axis === 'right' && !stack ? secondary.interval : primary.interval));
+  const labeledIndices = labels.map((_, i) => i);
   const lastLabel = labeledIndices.length - 1;
   const labelEvery = Math.max(1, Math.ceil(labeledIndices.length / Math.max(2, Math.floor((x1 - x0) / 52))));
   const visibleTicks = new Set(labeledIndices.filter((_, i) =>
     i === 0 || i === lastLabel || (i % labelEvery === 0 && i <= lastLabel - labelEvery)));
   const barGroupWidth = Math.min(88, step * 0.68);
-  const barSlot = barGroupWidth / Math.max(1, bars.length);
+  const barSlot = stackedBars ? barGroupWidth : barGroupWidth / Math.max(1, bars.length);
   const barWidth = Math.max(0.6, Math.min(48, barSlot * 0.83));
+  const seriesColor = (s: ChartSeries, i: number) => metricBars && s.type !== 'line' ? 'var(--gb-metric-fill)' : paint(s, i);
+  const comparisons = series.flatMap((line, i) => {
+    const annual = line.cumulativeOf;
+    if (!annual && !line.cumulativeTotal) return [];
+    const annualIndex = annual ? series.indexOf(annual) : -1;
+    return [{ annual, cumulative: line, lineColor: seriesColor(line, i),
+      annualColor: annual && annualIndex >= 0 ? seriesColor(annual, annualIndex) : undefined }];
+  });
   const tipRows = (at: number) => series.map((s, i) => ({
-    label: s.label, color: metricBars ? 'var(--gb-metric-active)' : paint(s, i), text: [amount.format(valueAt(s, at)), s.axis === 'right' ? rightUnit : unit].filter(Boolean).join(' ')
+    label: s.label, color: seriesColor(s, i), text: [amount.format(valueAt(s, at)), s.axis === 'right' ? rightUnit : unit].filter(Boolean).join(' ')
   }));
   const accumulated = labels.map(() => 0);
+  const barBases = { left: labels.map(() => 0), right: labels.map(() => 0) };
   const stackedValues = stack ? series.map(s => labels.map((_, i) => (accumulated[i] += valueAt(s, i)))) : [];
-  const current = active ?? (appearance ? focused : null);
+  const current = active ?? (comparisons.length || metricBars ? focused : null);
   const at = current !== null && current < labels.length ? current : null;
-  const comparison = at !== null && appearance === 'annual-comparison' ? comparisonRows(series, at) : [];
-  return <div className="gb-chart-series">
+  const describeYear = (i: number) => {
+    const descriptions = comparisons.length ? comparisons.map(({ annual, cumulative }) => {
+      const totalValue = [amount.format(valueAt(cumulative, i)), rightUnit].filter(Boolean).join(' ');
+      if (!annual) return `${cumulative.label} ${totalValue}`;
+      const currentValue = [amount.format(valueAt(annual, i)), unit].filter(Boolean).join(' ');
+      return locale === 'zh' ? `${annual.label} 当年 ${currentValue}，累积 ${totalValue}` :
+        `${annual.label} annual ${currentValue}, cumulative ${totalValue}`;
+    }) : tipRows(i).map(row => row.label + ' ' + row.text);
+    return [labels[i], ...descriptions].join(locale === 'zh' ? '，' : ', ');
+  };
+  return <div className="gb-chart-series" data-kind={kind}>
     <div className="gb-chart-plot" ref={ref} onMouseLeave={() => setActive(null)}>
       <svg viewBox={`0 0 ${width} ${height}`} height={height} role="group" aria-label={label || (locale === 'zh' ? '年度统计图' : 'Annual statistics')}>
         {at !== null && <rect className="gb-chart-hover-band" x={hitBoundary(at)} y={top}
           width={hitBoundary(at + 1) - hitBoundary(at)} height={bottom - top}
           fill="var(--stat-hover, #eaf5ff)" pointerEvents="none" aria-hidden="true" />}
-        <text className="gb-chart-unit" x={x0} y="12">{unit}</text>
-        {right.length > 0 && <text className="gb-chart-unit" x={x1} y="12" textAnchor="end">{rightUnit}</text>}
-        {Array.from({ length: primary.steps + 1 }, (_, i) => <g key={i}>
-          <line className="gb-chart-grid" x1={x0} x2={x1} y1={tick(i, primary.steps)} y2={tick(i, primary.steps)} />
-          <text className="gb-chart-tick" textAnchor="end" x={x0 - 7} y={tick(i, primary.steps) + 4}>{axisLabel(i * primary.max / primary.steps)}</text>
-        </g>)}
-        {right.length > 0 && Array.from({ length: secondary.steps + 1 }, (_, i) => <g key={i}>
-          <line x1={x1} x2={x1 + 4} y1={tick(i, secondary.steps)} y2={tick(i, secondary.steps)} stroke="var(--stat-muted, #a8bdcc)" />
-          <text className="gb-chart-tick" x={x1 + 7} y={tick(i, secondary.steps) + 4}>{axisLabel(i * secondary.max / secondary.steps)}</text>
-        </g>)}
+        {ticks.map((pos, i) => <line className="gb-chart-grid" key={i} x1={x0} x2={x1} y1={pos} y2={pos} />)}
+        <g className="gb-chart-axis-left" textAnchor="middle" transform={`translate(${x0 / 2}, 0)`}>
+          <text className="gb-chart-unit" y="12">{axisTitle}</text>
+          {ticks.map((pos, i) => <text className="gb-chart-tick" key={i} y={pos} dominantBaseline="central">{axisLabel(i * primary.interval)}</text>)}
+        </g>
+        {right.length > 0 && <g className="gb-chart-axis-right" textAnchor="middle" transform={`translate(${x1 + rightInset / 2}, 0)`}>
+          <text className="gb-chart-unit" y="12">{rightAxisTitle}</text>
+          {ticks.map((pos, i) => <text className="gb-chart-tick" key={i} y={pos} dominantBaseline="central">{axisLabel(i * secondary.interval)}</text>)}
+        </g>}
         {series.map((s, j) => {
-          const color = paint(s, j);
+          const color = seriesColor(s, j);
           if (stack) {
             const upper = stackedValues[j].map((value, i) => [x(i), y(value)]);
             const lower = labels.map((_, i) => [x(i), y(stackedValues[j - 1]?.[i] ?? 0)]);
@@ -206,11 +244,17 @@ export function CartesianChart({ labels, axisLabels = labels, series, kind = 'gr
           }
           if (s.type === 'line') return null;
           const position = bars.indexOf(s);
-          const barCenter = (i: number) => x(i) - barGroupWidth / 2 + (position + 0.5) * barSlot;
+          const barCenter = (i: number) => stackedBars ? x(i) : x(i) - barGroupWidth / 2 + (position + 0.5) * barSlot;
           return <g fill={color} key={s.label}>
-            {labels.map((_, i) => <rect key={i} x={barCenter(i) - barWidth / 2}
-              className={metricBars ? 'gb-metric-bar' + (at === i ? ' is-active' : '') : undefined}
-              y={y(valueAt(s, i), s)} width={barWidth} height={bottom - y(valueAt(s, i), s)} rx={Math.min(2.5, barWidth / 4)} />)}
+            {labels.map((_, i) => {
+              const bases = barBases[s.axis ?? 'left'];
+              const base = stackedBars ? bases[i] : 0;
+              const end = base + valueAt(s, i);
+              if (stackedBars) bases[i] = end;
+              return <rect key={i} x={barCenter(i) - barWidth / 2} y={y(end, s)}
+                className={metricBars ? 'gb-metric-bar' + (at === i ? ' is-active' : '') : undefined}
+                width={barWidth} height={y(base, s) - y(end, s)} rx={stackedBars ? 0 : Math.min(2.5, barWidth / 4)} />;
+            })}
             {s.labelZero && labels.map((_, i) => s.values[i] === 0 &&
               <text key={i} x={barCenter(i)} y={bottom - 5} textAnchor="middle" fontSize="11" aria-hidden="true">0</text>)}
           </g>;
@@ -225,7 +269,7 @@ export function CartesianChart({ labels, axisLabels = labels, series, kind = 'gr
         {at !== null && !metricBars && <line className="gb-chart-cursor" x1={x(at)} x2={x(at)} y1={top} y2={bottom} />}
         {labels.map((item, i) => <g key={i}>
           {visibleTicks.has(i) &&
-            <text className="gb-chart-tick" x={x(i)} y={height - 6} textAnchor="middle">{axisLabels[i]}</text>}
+            <text className="gb-chart-tick" x={x(i)} y={height - 6} textAnchor="middle">{item}</text>}
           <rect className="gb-chart-hit" x={hitBoundary(i)} y={top} width={hitBoundary(i + 1) - hitBoundary(i)} height={bottom - top}
             fill="transparent" tabIndex={i === (at ?? 0) ? 0 : -1} role="img"
             onKeyDown={event => {
@@ -236,17 +280,17 @@ export function CartesianChart({ labels, axisLabels = labels, series, kind = 'gr
               const hits = event.currentTarget.ownerSVGElement?.querySelectorAll<SVGRectElement>('.gb-chart-hit');
               hits?.[next]?.focus();
             }}
-            aria-label={[item, ...tipRows(i).map(row => row.label + ' ' + row.text)].join('，')}
+            aria-label={describeYear(i)}
             onFocus={() => { setActive(i); setFocused(i); }} onBlur={() => { setActive(null); setFocused(null); }}
             onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)} onClick={() => setActive(i)} />
         </g>)}
       </svg>
-      {at !== null && (comparison.length
-        ? <ComparisonTip year={labels[at]} anchor={x(at) / width} unit={unit} rightUnit={rightUnit} rows={comparison} />
+      {at !== null && (comparisons.length
+        ? <ComparisonTip year={labels[at]} index={at} anchor={x(at) / width} rows={comparisons} />
         : <ChartTip title={labels[at]} rows={tipRows(at)} anchor={x(at) / width} />)}
     </div>
     {series.length > 1 && <div className="gb-chart-key">{series.map((s, i) => <span key={s.label}>
-      <i className={s.type === 'line' ? 'gb-line-key' : undefined} style={{ background: paint(s, i) }} />{s.label}
+      <i className={s.type === 'line' ? 'gb-line-key' : undefined} style={{ background: seriesColor(s, i) }} />{s.label}
     </span>)}</div>}
   </div>;
 }
@@ -352,7 +396,7 @@ function InteractiveDonut({ data, slices, total, title, unit }: {
         return <div key={item.label} className={'gb-ring-detail-box' + (shown ? ' gb-ring-detail' : '') +
           (shown && Math.cos(angle) >= 0 ? ' gb-ring-detail-lower' : '')}
           role={shown ? 'tooltip' : undefined} aria-hidden={shown ? undefined : true}>
-          <strong>{item.label}</strong>
+          <strong className="gb-chart-tip-title">{item.label}</strong>
           <div><span>{zh ? '数量' : 'Count'}</span><b>{quantity(item)}</b></div>
           <div><span>{zh ? '占比' : 'Share'}</span><b>{share(item)}</b></div>
         </div>;

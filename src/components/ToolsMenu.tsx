@@ -18,7 +18,7 @@ function ToolContent({icon: Icon, label, description, descriptionId}: {
 
 export interface ResultsPreviewControl { active:boolean;onToggle:()=>void }
 
-export function ToolsMenu({route,onOpen,resultsPreview}:{route:Route;onOpen:()=>void;resultsPreview?:ResultsPreviewControl}) {
+export function ToolsMenu({route,onOpen,onOpenReport,resultsPreview}:{route:Route;onOpen:()=>void;onOpenReport:()=>void;resultsPreview?:ResultsPreviewControl}) {
   const {t}=useTranslation();
   const [mode,setMode]=useState<'hover'|'first'|'last'|null>(null);
   const open=mode!==null;
@@ -53,22 +53,23 @@ export function ToolsMenu({route,onOpen,resultsPreview}:{route:Route;onOpen:()=>
   };
   return <div className="tools-picker" ref={root}
     onPointerEnter={event=>{
-      if(route.page==='statistics' && event.pointerType==='mouse' && !open &&
+      if((route.page==='statistics' || route.page==='governance') && event.pointerType==='mouse' && !open &&
         !document.querySelector('.language-menu, [role="dialog"]'))show('hover');
     }}
     onPointerLeave={()=>{if(mode==='hover')close();}}>
-    <button ref={trigger} className="tools" aria-haspopup="menu" aria-expanded={open} aria-controls={open?menuId:undefined}
+    <button ref={trigger} className={route.page==='governance'?'tools active':'tools'} aria-haspopup="menu" aria-expanded={open} aria-controls={open?menuId:undefined}
       onClick={()=>open && mode!=='hover'?close():show()}
       onKeyDown={event=>{if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();show(event.key==='ArrowUp'?'last':'first');}}}>
       {t('工具')}<ChevronDown size={16}/>
     </button>
     {open&&<div id={menuId} className="tools-menu" role="menu" aria-label={t('工具')} onKeyDown={moveFocus}>
       <div className="tools-menu-heading" aria-hidden="true">{t('工具')}</div>
-      <div role="menuitem" className="tools-menu-item" tabIndex={-1} aria-disabled="true"
+      <button type="button" role="menuitem" className="tools-menu-item" tabIndex={-1}
+        aria-current={route.page==='governance'?'page':undefined} onClick={()=>{close(true);onOpenReport();}}
         aria-label={t('数据治理报告')} aria-describedby={reportDescriptionId}>
         <ToolContent icon={FileChartColumn} label={t('数据治理报告')} descriptionId={reportDescriptionId}
           description={t('支持采集、处理、解释、井筒、非地震五类项目治理结果查看，一键生成并导出数据治理报告。')}/>
-      </div>
+      </button>
       {import.meta.env.DEV&&route.page==='results'&&resultsPreview&&<button type="button" className="tools-menu-item" role="menuitem" tabIndex={-1}
         onClick={()=>{resultsPreview.onToggle();close(true);}}>
         <ToolContent label={t(resultsPreview.active?'退出无权限预览':'预览无权限页面')} icon={resultsPreview.active?EyeOff:Eye}/></button>}

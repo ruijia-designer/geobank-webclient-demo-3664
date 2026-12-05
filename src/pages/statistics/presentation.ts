@@ -1,4 +1,5 @@
 import { useTranslation } from '../../i18n';
+import type { TranslationParams } from '../../locales/context';
 import type { StatRecord } from './data';
 
 const english: Record<string, string> = {
@@ -15,12 +16,16 @@ const english: Record<string, string> = {
   '年份': 'Years', '至': 'to', '项目数': 'Projects', '数据量': 'Data volume',
   '甲方': 'Clients', '承包商': 'Contractors', '归属单位': 'Owning units', '已归档项目': 'Archived projects',
   '待归档项目': 'Unarchived projects', '个': '', '项': '', '家': '', '炮': 'shots', '口': 'wells', '份': 'files', '幅': 'maps',
-  '数据增长趋势': 'Data growth', '存量示意': 'Illustrative storage volume', '项目统计': 'Project counts',
+  '增长趋势': 'Data growth', '数据分布': 'Data distribution', '项目统计': 'Project counts',
+  '{year}年': '{year}', '分组柱状图': 'Grouped columns', '堆叠柱状图': 'Stacked columns',
+  '柱状图显示方式': 'Column layout', '{name}项目列表': '{name} project list', '状态': 'Status',
   '按年度': 'By year', '盆地数据分布': 'Data by basin', '区块数据分布': 'Data by block',
   '归属单位分布': 'Owning units', '按项目数': 'By project count', '项目年度分布': 'Annual project counts',
-  '二维': '2D', '三维': '3D', '二维累计': 'Cumulative 2D', '三维累计': 'Cumulative 3D', '二维+三维累计': 'Cumulative 2D + 3D',
-  '四维累计': 'Cumulative 4D', '其它': 'Other', '其它累计': 'Cumulative other', '已标注维度的项目': 'Projects with a recorded dimension',
-  '项目累计': 'Cumulative total', '累计项目数': 'Cumulative projects', '项目维度占比': 'Survey dimensions', '工作量统计': 'Workload',
+  '二维': '2D', '三维': '3D', '二维+三维': '2D + 3D', '四维': '4D', '其它': 'Other',
+  '已标注维度的项目': 'Projects with a recorded dimension', '{name}累积': 'Cumulative {name}',
+  '维数': 'Dimension',
+  '项目累积': 'Cumulative projects', '累积项目数': 'Cumulative projects', '累积数量': 'Cumulative count',
+  '累积（{unit}）': 'Cumulative ({unit})', '项目维度占比': 'Survey dimensions', '工作量统计': 'Workload',
   '测线长度': 'Survey line length', '施工面积': 'Survey area', '处理长度': 'Processing length',
   '处理面积': 'Processing area', '解释长度': 'Interpretation length', '解释面积': 'Interpretation area',
   '激发点统计': 'Shot points', '炮点': 'Shot points', '震源类型': 'Source types',
@@ -38,7 +43,7 @@ const english: Record<string, string> = {
 
 export function useStatText() {
   const { locale, t } = useTranslation();
-  return (s: string) => locale === 'en' ? english[s] ?? t(s) : s;
+  return (s: string, params?: TranslationParams) => t(locale === 'en' ? english[s] ?? s : s, params);
 }
 
 export const total = (values: readonly number[]) => values.reduce((sum, n) => sum + n, 0);

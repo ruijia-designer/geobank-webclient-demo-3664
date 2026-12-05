@@ -1,14 +1,14 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, FileDown, FolderOpen } from 'lucide-react';
 import { TablePagination } from '../../components/TablePagination';
 import { useTranslation } from '../../i18n';
-import { matrixFields } from './data';
-import type { StatRecord } from './data';
+import { matrixFieldsBySection } from './data';
+import type { Section, StatRecord } from './data';
 import './ProjectMatrix.css';
 
-const fieldNamesEn: Record<(typeof matrixFields)[number], string> = {
+const fieldNamesEn: Record<string, string> = {
   '井坐标和井轨迹': 'Well coordinates and trajectories',
   '测井数据': 'Well logs',
   '时深关系': 'Time–depth relationship',
@@ -18,11 +18,6 @@ const fieldNamesEn: Record<(typeof matrixFields)[number], string> = {
   '测井沉积微相解释结论': 'Log-based sedimentary microfacies',
   '试油成果': 'Well test results',
 };
-
-// Keep the original slot for each displayed item when reading the full project matrix.
-const visibleFields = matrixFields
-  .map((name, sourceIndex) => ({ name, sourceIndex }))
-  .filter(({ name }) => name !== '试油成果');
 
 type CellData = StatRecord['matrix'][number];
 type Status = 'entered' | 'optional' | 'missing';
@@ -42,19 +37,24 @@ interface ActiveCell {
   anchor: HTMLButtonElement;
 }
 
-export default function ProjectMatrix({ rows }: { rows: StatRecord[] }) {
-  const { locale } = useTranslation();
+export default function ProjectMatrix({ rows, section, title }: { rows: StatRecord[]; section: Section; title: string }) {
+  const { locale, t } = useTranslation();
   const en = locale === 'en';
   const label = (zh: string, english: string) => en ? english : zh;
-  const title = label('勘探项目明细', 'Exploration project details');
-  const fields = visibleFields.map(({ name }) => en ? fieldNamesEn[name] : name);
-  const [pageSize, setPageSize] = useState(20);
+  const visibleFields = matrixFieldsBySection[section];
+  const fields = visibleFields.map(({ name, group }) => {
+    const field = en ? fieldNamesEn[name] ?? t(name) : name;
+    return group ? t(group) + (en ? ' – ' : '：') + field : field;
+  });
+  const [pageSize, setPageSize] = useState(50);
   const [page, setPage] = useState(1);
   const [focusedCell, setFocusedCell] = useState({ row: 0, column: 0 });
   const [active, setActive] = useState<ActiveCell | null>(null);
   const [exportError, setExportError] = useState(false);
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollbarRef = useRef<HTMLDivElement>(null);
+  const hasRows = rows.length > 0;
   const headingId = useId(), tooltipId = useId();
   const currentPage = Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize)));
   const offset = (currentPage - 1) * pageSize;
@@ -76,13 +76,58 @@ export default function ProjectMatrix({ rows }: { rows: StatRecord[] }) {
     setActive({ anchor, rowId, column });
   };
 
+  useLayoutEffect(() => {
+    const viewport = scrollRef.current;
+    const bar = scrollbarRef.current;
+    const strip = bar?.parentElement;
+    const table = viewport?.querySelector('table');
+    if (!viewport || !bar || !strip || !table) return;
+
+    const measure = () => {
+      const overflow = viewport.scrollWidth - viewport.clientWidth;
+      const nativeHeight = viewport.offsetHeight - viewport.clientHeight - viewport.clientTop;
+      const stripHeight = Math.max(11, nativeHeight);
+      strip.hidden = overflow <= 0;
+      strip.style.setProperty('--matrix-track-height', `${stripHeight}px`);
+      strip.style.setProperty('--matrix-overflow', `${overflow}px`);
+      strip.style.paddingRight = `${viewport.offsetWidth - viewport.clientWidth}px`;
+      // Overlay scrollbars occupy no layout space. Reserve room for the last row there too.
+      viewport.style.paddingBottom = overflow > 0 ? `${stripHeight - nativeHeight}px` : '';
+      bar.scrollLeft = viewport.scrollLeft;
+    };
+    let syncedLeft = viewport.scrollLeft;
+    const sync = (source: HTMLElement, target: HTMLElement) => {
+      if (source.scrollLeft === syncedLeft) return;
+      syncedLeft = source.scrollLeft;
+      target.scrollLeft = syncedLeft;
+    };
+    const fromTable = () => sync(viewport, bar);
+    const fromBar = () => sync(bar, viewport);
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(viewport);
+    observer?.observe(table);
+    window.addEventListener('resize', measure);
+    viewport.addEventListener('scroll', fromTable);
+    bar.addEventListener('scroll', fromBar);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+      viewport.removeEventListener('scroll', fromTable);
+      bar.removeEventListener('scroll', fromBar);
+    };
+  }, [hasRows, section]);
+
   // A new filtered result starts at its first project; in-place rerenders keep the page.
-  useEffect(() => { setPage(1); setExportError(false); }, [rows.length, rows[0]?.id, rows.at(-1)?.id]);
+  useEffect(() => { setPage(1); setExportError(false); }, [rows]);
   useEffect(() => {
     setActive(null);
     setFocusedCell({ row: 0, column: 0 });
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [currentPage, pageSize, rows.length, rows[0]?.id, rows.at(-1)?.id]);
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+      scrollRef.current.scrollLeft = 0;
+    }
+  }, [currentPage, pageSize, rows]);
   useEffect(() => {
     const close = () => setActive(null);
     const escape = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape') close(); };
@@ -178,20 +223,21 @@ export default function ProjectMatrix({ rows }: { rows: StatRecord[] }) {
       <FolderOpen size={24} aria-hidden="true"/>{label('当前筛选条件下暂无勘探项目', 'No exploration projects match these filters.')}
     </div> : <>
       <div ref={scrollRef} className="project-matrix-scroll">
-        <table aria-labelledby={headingId}>
+        <table aria-labelledby={headingId} style={{ minWidth:
+          `calc(var(--matrix-number) + var(--matrix-name) + ${fields.length} * var(--matrix-field) + var(--matrix-archive) + var(--matrix-actions))` }}>
           <colgroup><col className="project-matrix-number"/><col className="project-matrix-name"/>
-            {visibleFields.map(({ name }) => <col key={name}/>)}<col className="project-matrix-archive"/><col className="project-matrix-actions"/>
+            {visibleFields.map(({ sourceIndex }) => <col key={sourceIndex}/>)}<col className="project-matrix-archive"/><col className="project-matrix-actions"/>
           </colgroup>
           <thead><tr>
             <th scope="col">{label('序号', 'No.')}</th><th scope="col">{label('项目', 'Project')}</th>
-            {fields.map(field => <th scope="col" key={field}>{field}</th>)}
+            {fields.map((field, i) => <th scope="col" key={visibleFields[i].sourceIndex}>{field}</th>)}
             <th scope="col">{label('归档状态', 'Archive status')}</th><th scope="col">{label('操作', 'Actions')}</th>
           </tr></thead>
           <tbody>{pageRows.map((row, rowIndex) => <tr key={row.id}>
             <td>{offset + rowIndex + 1}</td><th scope="row">{row.name}</th>
-            {visibleFields.map(({ name, sourceIndex }, column) => {
+            {visibleFields.map(({ sourceIndex }, column) => {
               const cell = row.matrix[sourceIndex];
-              return <td key={name}>
+              return <td key={sourceIndex}>
                 <button type="button" data-matrix-cell={`${rowIndex}-${column}`}
                   aria-label={[row.name, fields[column], stateText(cell)].join(en ? ', ' : '，')}
                   aria-describedby={shown && active?.rowId === row.id && active.column === column ? tooltipId : undefined}
@@ -215,7 +261,10 @@ export default function ProjectMatrix({ rows }: { rows: StatRecord[] }) {
           </tr>)}</tbody>
         </table>
       </div>
-      <TablePagination label={label('勘探项目分页', 'Exploration project pagination')} total={rows.length} page={currentPage}
+      <div className="project-matrix-scrollbar-strip" hidden>
+        <div ref={scrollbarRef} className="project-matrix-scrollbar" aria-hidden="true" tabIndex={-1}><div /></div>
+      </div>
+      <TablePagination label={title} total={rows.length} page={currentPage}
         pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize}/>
     </>}
     {active && anchorRect && createPortal(<div role="tooltip" id={tooltipId} className="project-matrix-tooltip"

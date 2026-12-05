@@ -1,29 +1,44 @@
+import { RESULT_TYPE_CATEGORIES } from '../../services/resultTypes';
+
 export const sections = ['采集', '处理', '解释', '井筒', '非地震'] as const;
 export type Section = (typeof sections)[number];
 export const years = [2020, 2021, 2022, 2023, 2024, 2025];
 export const surveyDimensions = ['二维', '三维', '二维+三维', '四维', '其它'] as const;
 export type SurveyDimension = (typeof surveyDimensions)[number];
 
-// Illustrative storage balances as a share of the latest local inventory.
-// Fixed dates let the year filter select a window of the same history.
+// Year-end balances in the demo, expressed as shares of the latest local inventory.
 export const demoStorageHistory = [
-  { year: 2020, month: 12, share: 0.530 },
-  { year: 2021, month: 6,  share: 0.580 },
-  { year: 2021, month: 12, share: 0.625 },
-  { year: 2022, month: 6,  share: 0.685 },
-  { year: 2022, month: 12, share: 0.630 },
-  { year: 2023, month: 6,  share: 0.745 },
-  { year: 2023, month: 12, share: 0.790 },
-  { year: 2024, month: 6,  share: 0.860 },
-  { year: 2024, month: 12, share: 0.900 },
-  { year: 2025, month: 6,  share: 0.945 },
-  { year: 2025, month: 12, share: 1.000 },
+  { year: 2020, share: 0.530 },
+  { year: 2021, share: 0.625 },
+  { year: 2022, share: 0.630 },
+  { year: 2023, share: 0.790 },
+  { year: 2024, share: 0.900 },
+  { year: 2025, share: 1.000 },
 ];
 
-export const matrixFields = [
+const originalMatrixFields = [
   '井坐标和井轨迹', '测井数据', '时深关系', '地质分层',
   '测井岩性和油气水解释结论', '岩芯', '测井沉积微相解释结论', '试油成果',
 ] as const;
+
+// The original detail rows have eight storage slots. The report keeps their
+// existing values, then adds the data items from the matching specialty catalogue.
+export interface MatrixField { name: string; group?: string; sourceIndex: number }
+function reportFields(section: Section): MatrixField[] {
+  const fields: MatrixField[] = originalMatrixFields.map((name, sourceIndex) => ({ name, sourceIndex }))
+    .filter(field => field.name !== '试油成果');
+  const known = new Set<string>([...originalMatrixFields, '井位坐标、轨迹']);
+  const category = RESULT_TYPE_CATEGORIES.find(category => category.name === section);
+  const items = (category?.groups ?? []).filter(group => group.name !== '基本信息')
+    .flatMap(group => group.items.map(item => ({ name: item.name || group.name, group: group.name })))
+    .filter(item => !known.has(item.name));
+  items.forEach((item, index) => {
+    const needsGroup = items.some((other, i) => i !== index && other.name === item.name);
+    fields.push({ name: item.name, group: needsGroup ? item.group : undefined, sourceIndex: originalMatrixFields.length + index });
+  });
+  return fields;
+}
+export const matrixFieldsBySection = Object.fromEntries(sections.map(section => [section, reportFields(section)])) as Record<Section, MatrixField[]>;
 
 export type MatrixCell = { files: number; sizeGB: number } | null;
 
@@ -182,14 +197,19 @@ function makeRecords(region: typeof regions[number], regionIndex: number): StatR
     rows.push(...group);
   });
   const capacity = distribute(region.gb, rows.map(r => (r.dimension && r.dimension !== '二维' ? 3 : 1) * (1 + random() * 5)));
+  const reportRandom = makeRandom(20251205 + regionIndex);
   rows.forEach((r, i) => {
     r.volumeGB = capacity[i];
-    r.matrix = matrixFields.map(() => {
-      const coverage = random();
+    const cell = (draw: () => number): MatrixCell => {
+      const coverage = draw();
       if (coverage < 0.18) return null;
       if (coverage < 0.31) return { files: 0, sizeGB: 0 };
-      return { files: 1 + Math.floor(random() * 200), sizeGB: Math.max(0.1, Math.round(r.volumeGB * random() * 1.2) / 10) };
-    });
+      return { files: 1 + Math.floor(draw() * 200), sizeGB: Math.max(0.1, Math.round(r.volumeGB * draw() * 1.2) / 10) };
+    };
+    r.matrix = originalMatrixFields.map(() => cell(random));
+    for (const field of matrixFieldsBySection[r.section]) {
+      if (field.sourceIndex >= originalMatrixFields.length) r.matrix[field.sourceIndex] = cell(reportRandom);
+    }
   });
   return rows;
 }

@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { ChartColumn, Table2 } from 'lucide-react';
 import { CartesianChart, DonutChart } from './Charts';
 import type { StatRecord } from './data';
-import { formatValue, sumBy, total, useStatText } from './presentation';
+import { cumulative, formatValue, sumBy, total, useStatText } from './presentation';
 import type { Measure } from './presentation';
 import { StatisticsTabs } from './StatisticsTabs';
 import './AnnualReport.css';
@@ -65,6 +65,21 @@ const reportTopics: Record<ReportSection, Topic[]> = {
     })) },
   ],
 };
+
+export function AnnualQuantityChart({ years, values, label, unit, type = 'bar', metricBars = false, axisTitle }: {
+  years: number[]; values: number[]; label: string; unit: string;
+  type?: 'bar' | 'line'; metricBars?: boolean; axisTitle?: string;
+}) {
+  const t = useStatText();
+  const annual = { label, values, type };
+  return <CartesianChart label={label} labels={years.map(String)} unit={unit} axisTitle={axisTitle || unit || t('数量')}
+    rightUnit={unit} rightAxisTitle={unit ? t('累积（{unit}）', { unit }) : t('累积数量')}
+    metricBars={metricBars}
+    series={[
+      annual,
+      { label: t('{name}累积', { name: label }), values: cumulative(values), type: 'line', axis: 'right', cumulativeOf: annual },
+    ]} />;
+}
 
 interface Props {
   section: ReportSection;
@@ -133,14 +148,13 @@ export default function AnnualReport({ section, years, buckets }: Props) {
           items={topic.columns.map(col => t(col.label))} active={metricIndex} onChange={setMetricIndex} />}
         <div role={multiMetric ? 'tabpanel' : undefined} id={multiMetric ? metricId + '-panel' : undefined}
           aria-labelledby={multiMetric ? metricId + '-tab-' + metricIndex : undefined}>
-          <CartesianChart appearance="metric-bars" label={t(metric.label)} labels={years.map(String)} unit={metric.unit && t(metric.unit)}
-            series={[{ label: t(metric.label), values: values.map(row => row[metricIndex]) }]} />
+          <AnnualQuantityChart years={years} label={t(metric.label)} unit={t(metric.unit ?? '')}
+            values={values.map(row => row[metricIndex])} metricBars />
         </div>
       </div> : <div className="stat-report-breakdown">
         <div><h3>{t(breakdown.trendTitle)}</h3>
-          <CartesianChart label={t(topic.title)} labels={years.map(String)} unit={t(breakdown.unit) || t('数量')}
-            appearance={breakdown.trendType === 'bar' ? 'metric-bars' : undefined}
-            series={[{ label: t(breakdown.seriesLabel), values: annualTotals, type: breakdown.trendType }]} />
+          <AnnualQuantityChart years={years} label={t(breakdown.seriesLabel)} unit={t(breakdown.unit)}
+            values={annualTotals} type={breakdown.trendType} metricBars={breakdown.trendType === 'bar'} />
         </div>
         <div><h3>{t(breakdown.detailTitle)}</h3>
           {breakdown.detailView === 'donut' ? <DonutChart interactiveLegend label={t(breakdown.detailTitle)}
