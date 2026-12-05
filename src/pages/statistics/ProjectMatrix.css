@@ -1,23 +1,32 @@
 .project-matrix {
+  --matrix-inset: 18px;
+  --matrix-number: 54px;
+  --matrix-name: clamp(180px, 21vw, 340px);
+  --matrix-archive: 88px;
+  --matrix-actions: 60px;
+  --matrix-field: 164px;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid var(--stat-line);
-  border-radius: 6px;
+  border-radius: var(--stat-card-radius);
   background: var(--stat-panel);
   color: var(--stat-ink);
 }
 .project-matrix-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  flex-wrap: wrap;
   gap: 12px 20px;
-  padding: 14px 18px;
+  padding: 14px var(--matrix-inset);
 }
 .project-matrix-head h2 { margin: 0 auto 0 0; color: var(--stat-ink); font-size: var(--font-section); }
 .project-matrix-legend, .project-matrix-legend > span { display: flex; align-items: center; }
 .project-matrix-legend { gap: 15px; flex-wrap: wrap; color: var(--stat-muted); font-size: var(--font-caption); }
 .project-matrix-legend > span { gap: 6px; white-space: nowrap; }
-.project-matrix-export.button { height: 32px; padding: 0 12px; font-size: 13px; }
+.project-matrix-export.button { justify-self: end; height: 32px; padding: 0 12px; font-size: 13px; }
 .project-matrix .button {
   color: var(--stat-accent);
   border-color: var(--stat-line);
@@ -36,12 +45,41 @@
   opacity: 1;
 }
 .project-matrix :is(button, select):focus-visible { outline: 2px solid var(--stat-accent); outline-offset: 1px; }
-.project-matrix-scroll { max-height: 440px; overflow: auto; border-top: 1px solid var(--stat-line); }
-.project-matrix table { width: 100%; min-width: 900px; table-layout: fixed; font-size: 13px; }
-.project-matrix-number { width: 48px; }
-.project-matrix-name { width: 22%; }
-.project-matrix-archive { width: 80px; }
-.project-matrix-actions { width: 64px; }
+.project-matrix-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-inline: calc(var(--matrix-number) + var(--matrix-name)) calc(var(--matrix-archive) + var(--matrix-actions));
+  border-top: 1px solid var(--stat-line);
+}
+.project-matrix-scrollbar-strip {
+  position: relative;
+  z-index: 4;
+  flex: none;
+  margin-top: calc(-1 * var(--matrix-track-height));
+  padding-left: calc(var(--matrix-number) + var(--matrix-name));
+  background: var(--stat-panel);
+}
+.project-matrix-scrollbar {
+  overflow-x: scroll;
+  overflow-y: hidden;
+  height: var(--matrix-track-height);
+}
+.project-matrix-scrollbar > div { height: 1px; width: calc(100% + var(--matrix-overflow)); }
+:is(.project-matrix-scroll, .project-matrix-scrollbar)::-webkit-scrollbar { width: 11px; height: 11px; }
+:is(.project-matrix-scroll, .project-matrix-scrollbar)::-webkit-scrollbar-track, .project-matrix-scroll::-webkit-scrollbar-corner { background: var(--stat-overlay); }
+:is(.project-matrix-scroll, .project-matrix-scrollbar)::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--stat-muted) 60%, var(--stat-overlay));
+  border: 2px solid var(--stat-overlay);
+  border-radius: 6px;
+}
+:is(.project-matrix-scroll, .project-matrix-scrollbar)::-webkit-scrollbar-thumb:hover { background: var(--stat-muted); }
+.project-matrix table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.project-matrix-number { width: var(--matrix-number); }
+.project-matrix-name { width: var(--matrix-name); }
+.project-matrix-archive { width: var(--matrix-archive); }
+.project-matrix-actions { width: var(--matrix-actions); }
 .project-matrix th, .project-matrix td {
   padding: 7px 5px;
   text-align: center;
@@ -65,6 +103,19 @@
 .project-matrix tbody tr { background: var(--stat-panel); }
 .project-matrix tbody tr:nth-child(even) { background: color-mix(in srgb, var(--stat-panel), var(--stat-overlay) 55%); }
 .project-matrix tbody tr:is(:hover, :focus-within) { background: var(--stat-hover); }
+.project-matrix tr > :is(:first-child, :nth-child(2), :nth-last-child(2), :last-child) { position: sticky; }
+.project-matrix tr > :first-child {
+  left: 0;
+  padding-left: var(--matrix-inset);
+  text-align: left;
+  white-space: nowrap;
+}
+.project-matrix tr > :nth-child(2) { left: var(--matrix-number); box-shadow: 1px 0 var(--stat-line); }
+.project-matrix tr > :nth-last-child(2) { right: var(--matrix-actions); box-shadow: -1px 0 var(--stat-line); }
+.project-matrix tr > :last-child { right: 0; }
+.project-matrix tbody tr > :is(:first-child, :nth-child(2), :nth-last-child(2), :last-child) { z-index: 1; background: inherit; }
+.project-matrix thead th { z-index: 2; }
+.project-matrix thead tr > :is(:first-child, :nth-child(2), :nth-last-child(2), :last-child) { z-index: 3; }
 .project-matrix tbody td:first-child { color: var(--stat-muted); font-variant-numeric: tabular-nums; }
 .project-matrix button[data-matrix-cell] {
   display: inline-grid; place-items: center; width: 30px; height: 28px; padding: 0;
@@ -105,6 +156,7 @@
 .project-matrix-empty { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 45px 16px; color: var(--stat-muted); border-top: 1px solid var(--stat-line); }
 .project-matrix-error { color: #ffb9b6; margin: 0; padding: 0 18px 12px; }
 .project-matrix .table-pagination {
+  padding-inline: var(--matrix-inset);
   border-color: var(--stat-line);
   background: var(--stat-panel);
   color: var(--stat-muted);
@@ -117,14 +169,32 @@
 .project-matrix .table-pagination select:is(:hover, [aria-expanded="true"]) { border-color: var(--stat-accent); }
 .project-matrix-tooltip {
   position: fixed; z-index: 90; width: 200px; max-width: calc(100vw - 16px);
-  padding: 10px 12px; border: 1px solid var(--stat-line); border-radius: 6px;
+  padding: 14px 16px; border: 1px solid var(--stat-line); border-radius: 6px;
   background: var(--stat-overlay); color: var(--stat-ink); box-shadow: 0 4px 16px #030c1880;
   font-size: 12px; line-height: 1.5; pointer-events: auto;
 }
-.project-matrix-tooltip strong { display: block; margin-bottom: 4px; font-weight: 600; font-size: 13px; }
-.project-matrix-tooltip dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 0; }
+.project-matrix-tooltip strong {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.project-matrix-tooltip dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin: 0;
+}
 .project-matrix-tooltip dt, .project-matrix-tooltip > span { color: var(--stat-muted); }
-.project-matrix-tooltip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.project-matrix-tooltip dd { margin: 0; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+@media (max-width: 750px) {
+  .project-matrix { --matrix-inset: 12px; --matrix-number: 46px; --matrix-name: 115px; --matrix-archive: 68px; --matrix-actions: 48px; }
+  .project-matrix-head { display: flex; flex-wrap: wrap; }
+  .project-matrix-legend { margin-inline-start: auto; }
+}
 
 .stat-page[data-theme="light"] .project-matrix thead th {
   background: color-mix(in srgb, var(--stat-panel), var(--stat-line) 35%);
@@ -137,5 +207,6 @@
 .stat-page[data-theme="light"] .project-matrix-unarchived { background: #eaf0f3; color: #485f6e; }
 .stat-page[data-theme="light"] .project-matrix-error { color: #a32e36; }
 body:has(.stat-page[data-theme="light"]) > .project-matrix-tooltip {
+  background: var(--stat-panel);
   box-shadow: 0 4px 16px rgb(22 57 78 / 16%);
 }
