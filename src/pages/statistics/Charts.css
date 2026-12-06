@@ -24,11 +24,11 @@
   --gb-chart-shadow: #173f5826;
 }
 
-.gb-chart-plot rect[data-year-active] {
+.gb-chart-plot .gb-chart-bar {
   transform-box: fill-box;
   transform-origin: center;
 }
-.gb-chart-plot rect[data-year-active="true"] {
+.gb-chart-plot .gb-chart-bar[data-year-active="true"] {
   fill: color-mix(in srgb, currentColor 88%, #eaf5ff);
   transform: scaleX(1.08);
 }
@@ -46,7 +46,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .gb-area-points circle { transition: r 120ms ease-out, stroke-width 120ms ease-out; }
-  .gb-chart-plot rect[data-year-active] { transition: fill 120ms ease-out, transform 120ms ease-out; }
+  .gb-chart-plot .gb-chart-bar { transition: fill 120ms ease-out, transform 120ms ease-out; }
   .gb-chart-plot circle[data-year-active] { transition: r 120ms ease-out, stroke-width 120ms ease-out; }
 }
 
