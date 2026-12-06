@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
-import { Activity, AudioLines, Building2, Database, Files, FolderCheck, FolderClock,
-  Folders, Layers, LayoutDashboard, Mountain, Radar, Route, Scan, Waypoints } from 'lucide-react';
+import { Building2, createLucideIcon, Database, Files, FolderCheck, FolderClock,
+  Folders, LayoutDashboard, Mountain, Route } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { SingleSelect } from '../components/SingleSelect';
 import type { Role } from '../types';
 import { sections } from './statistics/data';
+import { projectTypeIcons } from './statistics/projectTypeIcons';
 import { allProjects, matchesProjectFilters, ProjectFilterFields, StatisticsFilters, useStatisticsScope } from './statistics/StatisticsFilters';
 import type { ProjectFilters } from './statistics/StatisticsFilters';
 import type { Section, StatRecord } from './statistics/data';
@@ -16,10 +17,19 @@ import './statistics/StatisticsPage.css';
 
 type Report = '主页' | Section;
 const menu: Record<Report, LucideIcon> = {
-  '主页': LayoutDashboard, '采集': AudioLines, '处理': Layers, '解释': Waypoints, '井筒': Activity, '非地震': Radar,
+  '主页': LayoutDashboard, ...projectTypeIcons,
 };
 type SummarySymbol = 'projects' | 'storage' | 'clients' | 'contractors' | 'owners';
 type Kpi = [label: string, value: number, unit: string, icon: LucideIcon | SummarySymbol];
+
+const AreaIcon = createLucideIcon('area', [
+  ['path', { d: 'M7 4.5h10 M19.5 7v10 M17 19.5H7 M4.5 17V7', key: 'edges' }],
+  ['path', { d: 'M4.5 13.5 13.5 4.5 M7 17 17 7 M10.5 19.5 19.5 10.5', key: 'hatching' }],
+  ['rect', { x: '2', y: '2', width: '5', height: '5', key: 'top-left' }],
+  ['rect', { x: '17', y: '2', width: '5', height: '5', key: 'top-right' }],
+  ['rect', { x: '2', y: '17', width: '5', height: '5', key: 'bottom-left' }],
+  ['rect', { x: '17', y: '17', width: '5', height: '5', key: 'bottom-right' }],
+]);
 
 function Metrics({ rows, section, governance = false }: { rows: StatRecord[]; section: Report; governance?: boolean }) {
   const t = useStatText();
@@ -43,7 +53,7 @@ function Metrics({ rows, section, governance = false }: { rows: StatRecord[]; se
       section === '处理' ? ['速度文件', sumBy(rows, r => r.velocityFiles), '份', Files] :
         ['层位文件', sumBy(rows, r => r.horizonFiles), '份', Files];
     cards = [project, [length, sumBy(rows, r => r.lengthKm), 'km', Route],
-      [area, sumBy(rows, r => r.areaKm2), 'km²', Scan], files, amount];
+      [area, sumBy(rows, r => r.areaKm2), 'km²', AreaIcon], files, amount];
   }
   return <dl className={isSummary ? 'stat-metrics stat-metrics-summary' : 'stat-metrics stat-metrics-specialty'}>
     {cards.map(([label, n, u, Icon]) =>
@@ -101,6 +111,7 @@ function Dashboard({ role }: { role: Role }) {
   const scroll = useRef<HTMLDivElement>(null);
   const [filtersBySection, setFiltersBySection] = useState<Partial<Record<Section, ProjectFilters>>>({});
   const seismic = section === '采集' || section === '处理' || section === '解释';
+  const layout = section === '采集' ? 'acquisition' : seismic ? 'compact' : undefined;
   const filters = seismic ? filtersBySection[section] ?? allProjects : allProjects;
   const sectionRows = useMemo(() => section === '主页' ? scope.rows : scope.rows.filter(row => row.section === section), [scope.rows, section]);
   const rows = useMemo(() => seismic ? sectionRows.filter(row => matchesProjectFilters(row, filters)) : sectionRows, [sectionRows, seismic, filters]);
@@ -117,18 +128,21 @@ function Dashboard({ role }: { role: Role }) {
           return <button type="button" key={name} className={section === name ? 'active' : undefined}
             aria-current={section === name ? 'page' : undefined}
             onClick={() => { setSection(name); if (scroll.current) scroll.current.scrollTop = 0; }}>
-            <Icon size={18} aria-hidden="true" />{t(name)}
+            <Icon size={22} aria-hidden="true" />{t(name)}
           </button>;
         })}
       </nav>
     </aside>
-    <div className="stat-workspace" ref={scroll}>
-      <div className={section === '主页' ? 'stat-content stat-content-summary' : 'stat-content stat-content-specialty'}>
-        <StatisticsFilters scope={scope} matchProjectWidths={section === '主页'} onReset={() => { scope.reset(); setFilters(allProjects); }}
-          projectControls={seismic && <ProjectFilterFields section={section} rows={sectionRows} values={filters} onChange={setFilters} />} />
-        <Metrics rows={rows} section={section} />
-        {section === '主页' ? <SummaryPanels rows={rows} inventoryRows={scope.inventoryRows} years={scope.range} basin={scope.basin} /> :
-          <SpecialtyPanels key={section} rows={rows} section={section} years={scope.range} />}
+    <div className="stat-workspace-frame">
+      <div className="stat-workspace" ref={scroll}>
+        <div className={section === '主页' ? 'stat-content stat-content-summary' : 'stat-content stat-content-specialty'}
+          data-layout={layout}>
+          <StatisticsFilters scope={scope} matchProjectWidths={section === '主页'} onReset={() => { scope.reset(); setFilters(allProjects); }}
+            projectControls={seismic && <ProjectFilterFields section={section} rows={sectionRows} values={filters} onChange={setFilters} />} />
+          <Metrics rows={rows} section={section} />
+          {section === '主页' ? <SummaryPanels rows={rows} inventoryRows={scope.inventoryRows} years={scope.range} basin={scope.basin} /> :
+            <SpecialtyPanels key={section} rows={rows} section={section} years={scope.range} />}
+        </div>
       </div>
     </div>
   </main>;

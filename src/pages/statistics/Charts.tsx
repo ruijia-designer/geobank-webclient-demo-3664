@@ -76,7 +76,7 @@ type TipLine = { label: string; text: string; color: string };
 function placeTooltip(anchor: number) {
   const right = anchor > 0.5;
   const distance = (right ? 1 - anchor : anchor) * 100;
-  const offset = `clamp(0px, calc(${distance}% + 7px), max(0px, calc(100% - var(--gb-tip-width))))`;
+  const offset = `clamp(0px, calc(${distance}% + var(--gb-tip-gap, 7px)), max(0px, calc(100% - var(--gb-tip-width))))`;
   return right ? { right: offset } : { left: offset };
 }
 
@@ -91,17 +91,20 @@ function ChartTip({ title, rows, anchor }: { title: string; rows: TipLine[]; anc
 }
 
 type ComparisonRow = {
-  annual?: ChartSeries;
-  cumulative: ChartSeries;
+  label: string;
+  annual: number[];
+  cumulative: number[];
   annualColor?: string;
-  lineColor: string;
+  annualLine?: boolean;
+  lineColor?: string;
+  total?: boolean;
 };
 
 function ComparisonValue({ value, color, line }: { value: number; color?: string; line?: boolean }) {
   return <>
-    <td className="gb-comparison-marker">{color && <i aria-hidden="true"
-      className={line ? 'gb-line-key' : undefined} style={{ backgroundColor: color }} />}</td>
-    <td className="gb-comparison-value"><b>{amount.format(value)}</b></td>
+    {color && <td className="gb-comparison-marker"><i aria-hidden="true"
+      className={line ? 'gb-line-key' : undefined} style={{ backgroundColor: color }} /></td>}
+    <td className="gb-comparison-value" colSpan={color ? undefined : 2}><b>{amount.format(value)}</b></td>
   </>;
 }
 
@@ -114,11 +117,10 @@ function ComparisonTip({ year, index, anchor, rows }: {
     <header className="gb-chart-tip-title"><strong>{year}</strong></header>
     <table>
       <thead><tr><td /><th colSpan={2}>{zh ? '当年' : 'Annual'}</th><th colSpan={2}>{zh ? '累积' : 'Cumulative'}</th></tr></thead>
-      <tbody>{rows.map(({ annual, cumulative, annualColor, lineColor }) => <tr key={cumulative.label}>
-        <th scope="row"><span>{annual?.label ?? cumulative.label}</span></th>
-        {annual ? <ComparisonValue value={valueAt(annual, index)} color={annualColor} line={annual.type === 'line'} />
-          : <td colSpan={2} />}
-        <ComparisonValue value={valueAt(cumulative, index)} color={lineColor} line />
+      <tbody>{rows.map(row => <tr key={row.label} className={row.total ? 'gb-comparison-total' : undefined}>
+        <th scope="row"><span>{row.label}</span></th>
+        <ComparisonValue value={positive(row.annual[index])} color={row.annualColor} line={row.annualLine} />
+        <ComparisonValue value={positive(row.cumulative[index])} color={row.lineColor} line />
       </tr>)}</tbody>
     </table>
   </div>;
@@ -136,6 +138,15 @@ function axisScale(maximum: number, integer: boolean) {
   return { interval, steps };
 }
 
+function areaPointSizes(layers: number[][], y: (value: number) => number) {
+  const gaps = layers.slice(1).flatMap((layer, j) =>
+    layer.map((value, i) => y(layers[j][i]) - y(value)));
+  // Use one outer diameter across the chart so the points stay round and steady between years.
+  const diameter = Math.min(5.6, 0.88 * Math.min(...gaps.filter(gap => gap > 0)));
+  const strokeWidth = diameter * 0.14;
+  return { idleRadius: Math.min(2.2, diameter * 0.4), activeRadius: (diameter - strokeWidth) / 2, strokeWidth };
+}
+
 export function CartesianChart({ labels, series, kind = 'grouped', metricBars = false, unit = '', rightUnit = '', axisTitle = unit, rightAxisTitle = rightUnit, label }: SeriesProps) {
   const { locale } = useTranslation();
   const { ref, width, height } = useChartSize(640, 178, true);
@@ -146,6 +157,7 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
   const left = series.filter(s => stack || s.axis !== 'right');
   const right = stack ? [] : series.filter(s => s.axis === 'right');
   const bars = stack ? [] : series.filter(s => s.type !== 'line');
+  const hasBars = bars.length > 0;
   const chartValues = (collection: ChartSeries[]) => labels.flatMap((_, i) => {
     if (stack) return [collection.reduce((n, s) => n + valueAt(s, i), 0)];
     if (!stackedBars) return collection.map(s => valueAt(s, i));
@@ -186,13 +198,19 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
   const barSlot = stackedBars ? barGroupWidth : barGroupWidth / Math.max(1, bars.length);
   const barWidth = Math.max(0.6, Math.min(48, barSlot * 0.83));
   const seriesColor = (s: ChartSeries, i: number) => metricBars && s.type !== 'line' ? 'var(--gb-metric-fill)' : paint(s, i);
-  const comparisons = series.flatMap((line, i) => {
+  const comparisons: ComparisonRow[] = series.flatMap((line, i) => {
     const annual = line.cumulativeOf;
-    if (!annual && !line.cumulativeTotal) return [];
-    const annualIndex = annual ? series.indexOf(annual) : -1;
-    return [{ annual, cumulative: line, lineColor: seriesColor(line, i),
-      annualColor: annual && annualIndex >= 0 ? seriesColor(annual, annualIndex) : undefined }];
+    if (!annual) return [];
+    const annualIndex = series.indexOf(annual);
+    return [{ label: annual.label, annual: annual.values, cumulative: line.values, annualLine: annual.type === 'line',
+      lineColor: seriesColor(line, i), annualColor: annualIndex >= 0 ? seriesColor(annual, annualIndex) : undefined }];
   });
+  if (series.some(line => line.cumulativeTotal)) {
+    const columnTotals = (column: 'annual' | 'cumulative') => labels.map((_, i) =>
+      comparisons.reduce((sum, row) => sum + positive(row[column][i]), 0));
+    comparisons.push({ label: locale === 'zh' ? '合计' : 'Total', total: true,
+      annual: columnTotals('annual'), cumulative: columnTotals('cumulative') });
+  }
   const tipRows = (at: number) => series.map((s, i) => ({
     label: s.label, color: seriesColor(s, i), text: [amount.format(valueAt(s, at)), s.axis === 'right' ? rightUnit : unit].filter(Boolean).join(' ')
   }));
@@ -201,13 +219,14 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
   const stackedValues = stack ? series.map(s => labels.map((_, i) => (accumulated[i] += valueAt(s, i)))) : [];
   const current = active ?? (comparisons.length || metricBars ? focused : null);
   const at = current !== null && current < labels.length ? current : null;
+  const areaPoints = areaPointSizes(stackedValues, y);
+  const cursor = at !== null && !metricBars && <line className="gb-chart-cursor" x1={x(at)} x2={x(at)} y1={top} y2={bottom} />;
   const describeYear = (i: number) => {
-    const descriptions = comparisons.length ? comparisons.map(({ annual, cumulative }) => {
-      const totalValue = [amount.format(valueAt(cumulative, i)), rightUnit].filter(Boolean).join(' ');
-      if (!annual) return `${cumulative.label} ${totalValue}`;
-      const currentValue = [amount.format(valueAt(annual, i)), unit].filter(Boolean).join(' ');
-      return locale === 'zh' ? `${annual.label} 当年 ${currentValue}，累积 ${totalValue}` :
-        `${annual.label} annual ${currentValue}, cumulative ${totalValue}`;
+    const descriptions = comparisons.length ? comparisons.map(row => {
+      const totalValue = [amount.format(positive(row.cumulative[i])), rightUnit].filter(Boolean).join(' ');
+      const currentValue = [amount.format(positive(row.annual[i])), unit].filter(Boolean).join(' ');
+      return locale === 'zh' ? `${row.label} 当年 ${currentValue}，累积 ${totalValue}` :
+        `${row.label} annual ${currentValue}, cumulative ${totalValue}`;
     }) : tipRows(i).map(row => row.label + ' ' + row.text);
     return [labels[i], ...descriptions].join(locale === 'zh' ? '，' : ', ');
   };
@@ -245,28 +264,27 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
           if (s.type === 'line') return null;
           const position = bars.indexOf(s);
           const barCenter = (i: number) => stackedBars ? x(i) : x(i) - barGroupWidth / 2 + (position + 0.5) * barSlot;
-          return <g fill={color} key={s.label}>
+          return <g color={color} fill="currentColor" key={s.label}>
             {labels.map((_, i) => {
               const bases = barBases[s.axis ?? 'left'];
               const base = stackedBars ? bases[i] : 0;
               const end = base + valueAt(s, i);
               if (stackedBars) bases[i] = end;
               return <rect key={i} x={barCenter(i) - barWidth / 2} y={y(end, s)}
-                className={metricBars ? 'gb-metric-bar' + (at === i ? ' is-active' : '') : undefined}
+                data-year-active={at === i}
                 width={barWidth} height={y(base, s) - y(end, s)} rx={stackedBars ? 0 : Math.min(2.5, barWidth / 4)} />;
             })}
             {s.labelZero && labels.map((_, i) => s.values[i] === 0 &&
               <text key={i} x={barCenter(i)} y={bottom - 5} textAnchor="middle" fontSize="11" aria-hidden="true">0</text>)}
           </g>;
         })}
-        {stackedValues.map((values, j) => <g key={series[j].label} fill={paint(series[j], j)} aria-hidden="true">
-          {values.map((value, i) => <circle key={i} cx={x(i)} cy={y(value)} r="2.2" />)}
-        </g>)}
+        {hasBars && cursor}
         {!stack && series.map((s, j) => s.type === 'line' && <g key={s.label} stroke={paint(s, j)}>
           <polyline fill="none" strokeWidth="2.2" strokeLinejoin="round" points={labels.map((_, i) => [x(i), y(valueAt(s, i), s)].join(',')).join(' ')} />
-          {labels.map((_, i) => <circle key={i} cx={x(i)} cy={y(valueAt(s, i), s)} r="2.8" fill="var(--stat-panel, #112538)" strokeWidth="1.6" />)}
+          {labels.map((_, i) => <circle key={i} cx={x(i)} cy={y(valueAt(s, i), s)} r="2.8"
+            data-year-active={hasBars ? at === i : undefined} fill="var(--stat-panel, #112538)" strokeWidth="1.6" />)}
         </g>)}
-        {at !== null && !metricBars && <line className="gb-chart-cursor" x1={x(at)} x2={x(at)} y1={top} y2={bottom} />}
+        {!hasBars && cursor}
         {labels.map((item, i) => <g key={i}>
           {visibleTicks.has(i) &&
             <text className="gb-chart-tick" x={x(i)} y={height - 6} textAnchor="middle">{item}</text>}
@@ -283,6 +301,12 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
             aria-label={describeYear(i)}
             onFocus={() => { setActive(i); setFocused(i); }} onBlur={() => { setActive(null); setFocused(null); }}
             onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)} onClick={() => setActive(i)} />
+        </g>)}
+        {stackedValues.map((values, j) => <g className="gb-area-points" key={series[j].label} color={paint(series[j], j)} fill="currentColor"
+          stroke="var(--stat-panel, #112538)" paintOrder="stroke" pointerEvents="none" aria-hidden="true">
+          {values.map((value, i) => <circle key={i} className={at === i ? 'gb-area-point-active' : undefined}
+            cx={x(i)} cy={y(value)}
+            r={at === i ? areaPoints.activeRadius : areaPoints.idleRadius} strokeWidth={at === i ? areaPoints.strokeWidth : 0} />)}
         </g>)}
       </svg>
       {at !== null && (comparisons.length

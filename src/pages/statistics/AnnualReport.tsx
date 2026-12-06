@@ -16,7 +16,6 @@ interface Column {
 interface Breakdown {
   totalLabel: string;
   unit: string;
-  trendTitle: string;
   trendType: 'bar' | 'line';
   seriesLabel: string;
   detailTitle: string;
@@ -41,11 +40,11 @@ const reportTopics: Record<ReportSection, Topic[]> = {
     workload('测线长度', '施工面积'),
     { title: '激发点统计', columns: ['炸药震源', '可控震源', '气枪', '气爆震源'].map((label, i) => ({
       label, read: row => row.shots[i],
-    })), breakdown: { totalLabel: '炮点总数', unit: '炮', trendTitle: '年度炮点', trendType: 'bar', seriesLabel: '炮点',
+    })), breakdown: { totalLabel: '炮点总数', unit: '炮', trendType: 'bar', seriesLabel: '炮点',
       detailTitle: '震源类型', detailView: 'donut' } },
     { title: '表层调查', columns: ['小折射', '微测井', 'Q调查'].map((label, i) => ({
       label, read: row => row.surveys[i],
-    })), breakdown: { totalLabel: '调查总数', unit: '个', trendTitle: '年度调查数量', trendType: 'line', seriesLabel: '表层调查',
+    })), breakdown: { totalLabel: '调查总数', unit: '个', trendType: 'line', seriesLabel: '表层调查',
       detailTitle: '调查类型', detailView: 'table' } },
   ],
   '处理': [
@@ -104,8 +103,10 @@ export default function AnnualReport({ section, years, buckets }: Props) {
   const metric = topic.columns[metricIndex];
   const breakdown = topic.breakdown;
   const multiMetric = topic.columns.length > 1;
+  const isWorkload = topic.title === '工作量统计';
 
-  return <section className="card stat-annual-report" aria-label={t(section + '统计')}>
+  return <section className="card stat-annual-report" aria-label={t(section + '统计')}
+    data-fit-chart={view === 'chart' && (section === '解释' || (section === '处理' && isWorkload)) ? section : undefined}>
     <header className="stat-report-head">
       <StatisticsTabs className="stat-report-tabs" id={id} label={t(section + '统计类别')}
         items={topics.map(topic => t(topic.title))} active={active} onChange={setActive} />
@@ -118,7 +119,8 @@ export default function AnnualReport({ section, years, buckets }: Props) {
         </button>
       </div>
     </header>
-    <div role="tabpanel" id={id + '-panel'} aria-labelledby={id + '-tab-' + active}>
+    <div role="tabpanel" id={id + '-panel'} aria-labelledby={id + '-tab-' + active}
+      data-acquisition-workload={section === '采集' && isWorkload ? '' : undefined}>
       {view === 'table' ? <div className="stat-report-table-wrap">
         <table className="stat-report-table" aria-label={t(topic.title)}>
           <thead><tr><th scope="col">{t('年度')}</th>
@@ -136,7 +138,7 @@ export default function AnnualReport({ section, years, buckets }: Props) {
             {breakdown && <td>{formatValue(total(totals))}</td>}
           </tr></tfoot>
         </table>
-      </div> : topic.title === '工作量统计' ? <div className="stat-report-trend">
+      </div> : isWorkload ? <div className="stat-report-trend">
         <CartesianChart label={t(topic.title)} labels={years.map(String)} unit={topic.columns[1].unit} rightUnit={topic.columns[0].unit}
           series={[
             { label: t(topic.columns[1].label), values: values.map(row => row[1]), type: 'bar' },
@@ -152,7 +154,7 @@ export default function AnnualReport({ section, years, buckets }: Props) {
             values={values.map(row => row[metricIndex])} metricBars />
         </div>
       </div> : <div className="stat-report-breakdown">
-        <div><h3>{t(breakdown.trendTitle)}</h3>
+        <div>
           <AnnualQuantityChart years={years} label={t(breakdown.seriesLabel)} unit={t(breakdown.unit)}
             values={annualTotals} type={breakdown.trendType} metricBars={breakdown.trendType === 'bar'} />
         </div>
