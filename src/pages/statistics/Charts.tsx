@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from '../../i18n';
 import './Charts.css';
 
@@ -138,6 +138,15 @@ function axisScale(maximum: number, integer: boolean) {
   return { interval, steps };
 }
 
+function barOutline(center: number, width: number, top: number, bottom: number) {
+  const left = center - width / 2, right = center + width / 2;
+  const radiusX = Math.min(2.5, width / 4);
+  const radiusY = Math.min(radiusX, (bottom - top) / 2);
+  const shoulder = top + radiusY;
+  return `M ${left} ${bottom} V ${shoulder} A ${radiusX} ${radiusY} 0 0 1 ${left + radiusX} ${top}` +
+    ` H ${right - radiusX} A ${radiusX} ${radiusY} 0 0 1 ${right} ${shoulder} V ${bottom} Z`;
+}
+
 function areaPointSizes(layers: number[][], y: (value: number) => number) {
   const gaps = layers.slice(1).flatMap((layer, j) =>
     layer.map((value, i) => y(layers[j][i]) - y(value)));
@@ -150,6 +159,7 @@ function areaPointSizes(layers: number[][], y: (value: number) => number) {
 export function CartesianChart({ labels, series, kind = 'grouped', metricBars = false, unit = '', rightUnit = '', axisTitle = unit, rightAxisTitle = rightUnit, label }: SeriesProps) {
   const { locale } = useTranslation();
   const { ref, width, height } = useChartSize(640, 178, true);
+  const stackClipId = useId();
   const [active, setActive] = useState<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
   const stack = kind === 'stacked-area';
@@ -158,13 +168,15 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
   const right = stack ? [] : series.filter(s => s.axis === 'right');
   const bars = stack ? [] : series.filter(s => s.type !== 'line');
   const hasBars = bars.length > 0;
-  const chartValues = (collection: ChartSeries[]) => labels.flatMap((_, i) => {
+  const totalBars = (collection: ChartSeries[]) => labels.map((_, i) =>
+    collection.reduce((n, s) => n + (s.type === 'line' ? 0 : valueAt(s, i)), 0));
+  const stackTotals = stackedBars ? { left: totalBars(left), right: totalBars(right) } : undefined;
+  const chartValues = (collection: ChartSeries[], totals?: number[]) => labels.flatMap((_, i) => {
     if (stack) return [collection.reduce((n, s) => n + valueAt(s, i), 0)];
-    if (!stackedBars) return collection.map(s => valueAt(s, i));
-    const barTotal = collection.reduce((n, s) => n + (s.type === 'line' ? 0 : valueAt(s, i)), 0);
-    return [barTotal, ...collection.filter(s => s.type === 'line').map(s => valueAt(s, i))];
+    if (!totals) return collection.map(s => valueAt(s, i));
+    return [totals[i], ...collection.filter(s => s.type === 'line').map(s => valueAt(s, i))];
   });
-  const values = chartValues(left), secondValues = chartValues(right);
+  const values = chartValues(left, stackTotals?.left), secondValues = chartValues(right, stackTotals?.right);
   if (!labels.length || ![...values, ...secondValues].some(value => value > 0)) {
     return <div className="gb-chart-series"><div className="gb-chart-plot" ref={ref}><EmptyChart /></div></div>;
   }
@@ -187,7 +199,7 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
   const step = (x1 - x0) / (alignEndpoints ? labels.length - 1 : labels.length);
   const x = (index: number) => x0 + step * (alignEndpoints ? index : index + 0.5);
   const hitBoundary = (index: number) => Math.max(x0, Math.min(x1, x(index) - step / 2));
-  const y = (value: number, s?: ChartSeries) => bottom - (bottom - top) * value /
+  const y = (value: number, s?: Pick<ChartSeries, 'axis'>) => bottom - (bottom - top) * value /
     (steps * (s?.axis === 'right' && !stack ? secondary.interval : primary.interval));
   const labeledIndices = labels.map((_, i) => i);
   const lastLabel = labeledIndices.length - 1;
@@ -233,6 +245,11 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
   return <div className="gb-chart-series" data-kind={kind}>
     <div className="gb-chart-plot" ref={ref} onMouseLeave={() => setActive(null)}>
       <svg viewBox={`0 0 ${width} ${height}`} height={height} role="group" aria-label={label || (locale === 'zh' ? '年度统计图' : 'Annual statistics')}>
+        {stackTotals && <defs>{(['left', 'right'] as const).map(axis =>
+          <clipPath key={axis} id={`${stackClipId}-${axis}`}>
+            {stackTotals[axis].map((total, i) => total > 0 &&
+              <path key={i} d={barOutline(x(i), barWidth, y(total, { axis }), bottom)} />)}
+          </clipPath>)}</defs>}
         {at !== null && <rect className="gb-chart-hover-band" x={hitBoundary(at)} y={top}
           width={hitBoundary(at + 1) - hitBoundary(at)} height={bottom - top}
           fill="var(--stat-hover, #eaf5ff)" pointerEvents="none" aria-hidden="true" />}
@@ -266,13 +283,17 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
           const barCenter = (i: number) => stackedBars ? x(i) : x(i) - barGroupWidth / 2 + (position + 0.5) * barSlot;
           return <g color={color} fill="currentColor" key={s.label}>
             {labels.map((_, i) => {
-              const bases = barBases[s.axis ?? 'left'];
-              const base = stackedBars ? bases[i] : 0;
-              const end = base + valueAt(s, i);
-              if (stackedBars) bases[i] = end;
-              return <rect key={i} x={barCenter(i) - barWidth / 2} y={y(end, s)}
-                data-year-active={at === i}
-                width={barWidth} height={y(base, s) - y(end, s)} rx={stackedBars ? 0 : Math.min(2.5, barWidth / 4)} />;
+              const value = valueAt(s, i);
+              if (!value) return null;
+              if (!stackedBars) return <path key={i} className="gb-chart-bar" data-year-active={at === i}
+                d={barOutline(barCenter(i), barWidth, y(value, s), bottom)} />;
+              const axis = s.axis ?? 'left';
+              const base = barBases[axis][i];
+              const end = base + value;
+              barBases[axis][i] = end;
+              return <rect key={i} className="gb-chart-bar" data-year-active={at === i}
+                x={x(i) - barWidth / 2} y={y(end, s)} width={barWidth} height={y(base, s) - y(end, s)}
+                clipPath={`url(#${stackClipId}-${axis})`} />;
             })}
             {s.labelZero && labels.map((_, i) => s.values[i] === 0 &&
               <text key={i} x={barCenter(i)} y={bottom - 5} textAnchor="middle" fontSize="11" aria-hidden="true">0</text>)}
