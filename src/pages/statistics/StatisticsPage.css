@@ -197,10 +197,6 @@ body:has(.stat-page[data-theme="light"]) > :is(.single-select-options, .project-
   overflow-x: auto;
   white-space: nowrap;
 }
-/* Keep the toolbar's scroll track in view below the site's 1050px desktop minimum. */
-@media (max-width: 1050px) {
-  .stat-filters { max-width: calc(100% + 100vw - 1050px); }
-}
 /* Leave room for the system scrollbar in high-contrast mode. */
 @media (forced-colors: active) {
   .stat-filters { padding-block-start: 10px; }
