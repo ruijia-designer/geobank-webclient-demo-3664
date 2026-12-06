@@ -251,8 +251,40 @@ body:has(.stat-page) > .single-select-options .single-select-keyboard-option { o
   min-width: 0;
   padding: 16px var(--metric-pad-x);
 }
-.stat-metrics-summary .stat-kpi { --metric-icon-size: clamp(42px, 3.6vw, 64px); }
-.stat-kpi :is(dt, dd) { padding-inline-end: calc(var(--metric-icon-size) + 7px); }
+.stat-metrics-summary .stat-kpi {
+  --stat-art-width: clamp(118px, 9.5vw, 177px);
+  overflow: hidden;
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+.stat-metrics-summary :is(dt, dd) { grid-column: 1; }
+.stat-metrics-summary .stat-kpi::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(60%, 205px);
+  background: radial-gradient(ellipse at 100% 25%, color-mix(in srgb, var(--stat-accent) 5%, transparent), transparent 76%);
+  pointer-events: none;
+}
+.stat-metrics-summary .stat-kpi::after {
+  content: '';
+  grid-area: 1 / 2 / span 2 / 3;
+  place-self: stretch end;
+  margin-block: -16px;
+  margin-inline-end: calc(-1 * var(--metric-pad-x));
+  width: min(var(--stat-art-width), calc(100% + var(--metric-pad-x) - 6px));
+  background: linear-gradient(115deg, color-mix(in srgb, var(--stat-accent) 11%, transparent) 4%,
+    color-mix(in srgb, var(--stat-accent) 30%, transparent) 88%);
+  mask: url('./kpi-illustrations.svg') no-repeat;
+  mask-size: calc(5 * var(--stat-art-width)) auto;
+  mask-position: calc(100% + var(--stat-art-offset) * var(--stat-art-width)) center;
+  pointer-events: none;
+}
+.stat-kpi[data-art="projects"] { --stat-art-offset: 4; }
+.stat-kpi[data-art="storage"] { --stat-art-offset: 3; }
+.stat-kpi[data-art="clients"] { --stat-art-offset: 2; }
+.stat-kpi[data-art="contractors"] { --stat-art-offset: 1; }
+.stat-kpi[data-art="owners"] { --stat-art-offset: 0; }
+.stat-metrics-specialty .stat-kpi :is(dt, dd) { padding-inline-end: calc(var(--metric-icon-size) + 7px); }
 .stat-kpi dt {
   align-self: end;
   color: var(--stat-muted);
@@ -282,8 +314,9 @@ body:has(.stat-page) > .single-select-options .single-select-keyboard-option { o
   letter-spacing: -.025em; font-variant-numeric: tabular-nums;
 }
 @container (max-width: 185px) {
-  .stat-kpi dt { min-height: 22px; padding-inline-end: 32px; }
-  .stat-kpi dd { padding-inline-end: 0; }
+  .stat-kpi dt { min-height: 22px; }
+  .stat-metrics-specialty .stat-kpi dt { padding-inline-end: 32px; }
+  .stat-metrics-specialty .stat-kpi dd { padding-inline-end: 0; }
   .stat-kpi-art { top: 10px; transform: none; width: 28px; height: 28px; }
   .stat-metrics-specialty .stat-kpi-art { padding: 4px; border-radius: 6px; }
 }
@@ -296,7 +329,6 @@ body:has(.stat-page) > .single-select-options .single-select-keyboard-option { o
 .stat-panel-detail { margin-inline-start: auto; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
 .stat-panel-value { align-items: baseline; gap: 4px; color: var(--stat-muted); white-space: nowrap; }
 .stat-panel-value strong { color: var(--stat-ink); font-size: 18px; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.stat-panel-value small { margin-inline-end: 3px; font-size: inherit; }
 .stat-bar-modes.stat-report-view { position: relative; top: -2px; margin: 0; }
 .stat-bar-mode-hint {
   position: absolute;
@@ -326,11 +358,6 @@ body:has(.stat-page) > .single-select-options .single-select-keyboard-option { o
   padding: 5px 12px; line-height: 18px; border: 1px solid transparent;
   border-radius: 3px; background: transparent; color: var(--stat-muted);
 }
-.stat-metric-tabs button:hover { color: var(--stat-ink); background: var(--stat-hover); }
-.stat-metric-tabs button[aria-selected="true"] {
-  background: var(--stat-choice-bg);
-  color: var(--stat-ink); border-color: var(--blue); font-weight: 600;
-}
 .stat-survey-table { width: 100%; border-collapse: collapse; text-align: left; }
 .stat-survey-table :is(th, td) { padding: 10px 12px; border-bottom: 1px solid var(--stat-grid); }
 .stat-survey-table th { color: var(--stat-muted); background: var(--stat-overlay); font-weight: 500; }
@@ -350,103 +377,111 @@ body:has(.stat-page) > .single-select-options .single-select-keyboard-option { o
   .stat-sidebar nav { padding-inline: 3px; }
 }
 
-/* Keep both chart rows in view on seismic dashboards. */
-.stat-content[data-layout="compact"] {
-  --stat-card-gap: 10px;
-  --stat-plot-height: clamp(132px, calc(50dvh - 207px), 285px);
-  padding-block: 8px;
-}
-.stat-content[data-layout="compact"] .stat-filters { padding-block: 8px; }
-.stat-content[data-layout="compact"] .stat-kpi { padding-block: 9px; }
-.stat-content[data-layout="compact"] .stat-panel { padding-block: 10px; }
-.stat-content[data-layout="compact"] .stat-panel > header { margin-bottom: 6px; }
-.stat-content[data-layout="compact"] .stat-chart-grid .gb-chart-wheel {
-  flex-basis: clamp(142px, calc(var(--stat-plot-height) * .86), 244px);
-}
-.stat-content[data-layout] .stat-report-head { min-height: 44px; }
-.stat-content[data-layout] .stat-report-trend { padding-block: 4px 8px; }
-.stat-content[data-layout] .stat-report-breakdown > div { padding-block: 6px 8px; }
-.stat-content[data-layout="compact"] .stat-report-breakdown .gb-chart-plot {
-  height: max(132px, calc(var(--stat-plot-height) - 28px));
-}
-.stat-content[data-layout] .stat-report-breakdown h3 { margin-bottom: 6px; }
-.stat-content[data-layout] .stat-survey-table :is(th, td) { padding-block: 6px; }
-.stat-content[data-layout] .stat-report-table :is(th, td) { padding-block: 5px; }
-.stat-content[data-layout="acquisition"] [data-acquisition-workload] > .stat-report-trend { padding-block-start: 10px; }
-.stat-content[data-layout="acquisition"] [data-acquisition-workload] > .stat-report-table-wrap { padding-block-start: 6px; }
-.stat-content[data-layout="acquisition"] [data-acquisition-workload] .stat-report-table :is(th, td) { padding-block: 4px; }
-
-/* Use the summary's card spacing; the two chart rows share the available height. */
-.stat-content[data-layout="acquisition"] {
+/* The three seismic reports share the acquisition dashboard's row heights. */
+.stat-content[data-layout="seismic"] {
   --stat-plot-height: 82px;
   height: 100%;
   padding-block-end: 0;
   grid-template-rows: auto auto minmax(0, 1fr);
 }
-.stat-content[data-layout="acquisition"] .stat-panels {
+.stat-content[data-layout="seismic"] .stat-panels {
   grid-template-rows: repeat(2, minmax(min-content, 1fr));
 }
-/* Include the last grid gap in the scrollable area when a report exceeds the viewport. */
-.stat-content[data-layout="acquisition"] .stat-panels::after {
+/* Keep the bottom inset in the scroll extent on very short screens. */
+.stat-content[data-layout="seismic"] .stat-panels::after {
   content: '';
   grid-column: 1 / -1;
   height: var(--stat-card-gap);
   margin-block-start: calc(-1 * var(--stat-card-gap));
 }
-.stat-content[data-layout="acquisition"] :is(.stat-panel, .stat-annual-report) {
+.stat-content[data-layout="seismic"] .stat-panel {
   display: grid;
   grid-template-rows: auto minmax(min-content, 1fr);
 }
-.stat-content[data-layout="acquisition"] :is(.stat-annual-report > [role="tabpanel"], .stat-report-trend) { display: grid; }
-.stat-content[data-layout="acquisition"] .gb-chart-series {
+.stat-annual-report { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+/* Tables and breakdowns scroll inside the report without resizing the card rows. */
+.stat-annual-report > [role="tabpanel"] { display: grid; contain: size; min-height: 0; overflow: auto; }
+.stat-annual-report .stat-report-head { min-height: 44px; }
+.stat-annual-report .stat-report-trend { display: grid; padding-block: 10px 8px; }
+.stat-report-trend > div:not(.gb-chart-series) { display: grid; }
+.stat-content[data-layout="seismic"] .gb-chart-series {
   display: grid;
   grid-template-rows: minmax(var(--stat-plot-height), 1fr) auto;
 }
-.stat-content[data-layout="acquisition"] .gb-chart-plot { height: auto; container: acquisition-plot / size; }
-.stat-content[data-layout="acquisition"] .stat-chart-grid .gb-chart-ring { container-type: size; flex-wrap: nowrap; }
-.stat-content[data-layout="acquisition"] .stat-chart-grid .gb-chart-wheel { flex: none; width: min(100cqh, 52cqw, 244px); }
-.stat-content[data-layout="acquisition"] .stat-report-breakdown > div { display: flex; flex-direction: column; }
-.stat-content[data-layout="acquisition"] .stat-report-breakdown .gb-chart-series { flex: 1; }
+/* A wrapped legend takes space from its plot rather than moving the card below. */
+.stat-content[data-layout="seismic"] .stat-chart-grid .gb-chart-series {
+  contain: size;
+  min-height: calc(var(--stat-plot-height) + 1lh + 7px);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+/* The visible legend and its hidden sizing copy wrap in the same grid cell. */
+.gb-chart-key-slot { display: grid; }
+.gb-chart-key-slot > .gb-chart-key { grid-area: 1 / 1; align-self: end; }
+.gb-chart-key-slot > [aria-hidden="true"] { visibility: hidden; }
+.stat-content[data-layout="seismic"] .stat-chart-grid > .stat-panel:first-child > header { min-height: 32px; }
+.stat-content[data-layout="seismic"] .gb-chart-plot { height: auto; container: seismic-plot / size; }
+.stat-content[data-layout="seismic"] .stat-chart-grid .gb-chart-ring { container-type: size; flex-wrap: nowrap; }
+.stat-content[data-layout="seismic"] .stat-chart-grid .gb-chart-wheel { flex: none; width: min(100cqh, 52cqw, 244px); }
+.stat-content[data-layout="seismic"] .stat-chart-grid .gb-ring-legend {
+  flex: 0 1 10.5em;
+  min-width: 0;
+  min-height: calc(3 * 1.45em + 16px);
+  grid-auto-rows: minmax(1.45em, auto);
+  align-content: start;
+}
+.stat-content[data-layout="seismic"] .stat-chart-grid .gb-ring-legend > span {
+  grid-template-columns: 9px minmax(0, 1fr) 6.5ch;
+}
+.stat-annual-report .stat-report-breakdown > div { display: flex; flex-direction: column; padding-block: 6px 8px; }
+.stat-annual-report .stat-report-breakdown .gb-chart-series { flex: 1; }
+.stat-annual-report .stat-report-breakdown h3 { margin-bottom: 6px; }
+.stat-annual-report .stat-survey-table :is(th, td) { padding-block: 6px; }
+.stat-annual-report .stat-report-table :is(th, td) { padding-block: 5px; }
+[data-acquisition-workload] > .stat-report-table-wrap { padding-block-start: 6px; }
+[data-acquisition-workload] .stat-report-table :is(th, td) { padding-block: 4px; }
 
 /* Leave room for full-size axis labels in the shortest laptop windows. */
-@container acquisition-plot (max-height: 124px) {
+@container seismic-plot (max-height: 124px) {
   :is(.gb-chart-axis-left, .gb-chart-axis-right) .gb-chart-tick:nth-child(even of .gb-chart-tick):not(:last-child) { display: none; }
   .gb-chart-axis-left .gb-chart-unit { text-anchor: start; transform: translateX(2em); }
   .gb-chart-axis-right .gb-chart-unit { text-anchor: end; transform: translateX(-2em); }
 }
 
-/* Give unused space to the annual chart and match the summary's bottom inset. */
-.stat-content[data-layout="compact"]:has([data-fit-chart]) {
-  min-height: 100%;
-  grid-template-rows: auto auto minmax(min-content, 1fr);
-  padding-block-end: 12px;
+.stat-annual-report { container: report-card / inline-size; }
+[data-report-section="解释"] .stat-report-head { justify-content: flex-start; column-gap: 16px; }
+[data-report-section="解释"] .stat-report-tabs { margin-inline-end: auto; }
+.stat-report-metrics { display: flex; align-items: center; }
+.stat-report-metrics .stat-metric-tabs { flex-wrap: nowrap; align-items: center; }
+.stat-report-metrics .stat-metric-tabs button { padding: 2px 10px; line-height: 20px; white-space: nowrap; }
+.stat-report-metric-picker { display: none; }
+.stat-report-metric-picker .stat-select { min-width: 148px; height: 32px; }
+@container report-card (max-width: 860px) {
+  .stat-report-metrics .stat-metric-tabs { display: none; }
+  .stat-report-metric-picker { display: block; }
 }
-.stat-panels:has([data-fit-chart]), .stat-annual-report[data-fit-chart] {
-  grid-template-rows: auto minmax(min-content, 1fr);
+@container report-card (max-width: 1240px) {
+  :lang(en) .stat-report-metrics .stat-metric-tabs { display: none; }
+  :lang(en) .stat-report-metric-picker { display: block; }
 }
-.stat-annual-report[data-fit-chart],
-[data-fit-chart] > [role="tabpanel"],
-[data-fit-chart] .stat-report-trend,
-[data-fit-chart] .stat-report-trend > div:last-child,
-[data-fit-chart] .gb-chart-series {
-  display: grid;
+@container report-card (max-width: 920px) {
+  .stat-report-head { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+  .stat-report-head:lang(en) { display: grid; }
+  .stat-report-tabs { grid-column: 1/-1; grid-row: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+  .stat-report-tabs button { flex: none; }
+  .stat-report-metrics { grid-column: 1; grid-row: 2; }
+  .stat-report-view { grid-column: 2; grid-row: 2; }
 }
-[data-fit-chart] .gb-chart-series {
-  grid-template-rows: minmax(var(--stat-report-plot-min, var(--stat-plot-height)), 1fr) auto;
+@container report-card (max-width: 650px) {
+  .stat-report-head { display: grid; }
 }
-.stat-content[data-layout="compact"] [data-fit-chart] .gb-chart-plot { height: auto; }
-
-/* Keep the optional metric row inside the plot's height budget. */
-[data-fit-chart="解释"] {
-  --stat-metric-row: 44px; /* 36px controls plus their 8px bottom margin */
-  --stat-report-plot-min: max(calc(126px + var(--stat-metric-row)), var(--stat-plot-height));
+@media (min-width: 1391px) {
+  .stat-content[data-layout="seismic"] .stat-project-filters > label { flex: 0 1 auto; }
+  .stat-content[data-layout="seismic"] .stat-project-filters > label .stat-select {
+    width: 180px;
+    flex: 0 1 180px;
+  }
+  .stat-content[data-layout="seismic"] .stat-filter-actions { margin-inline-start: auto; }
 }
-[data-fit-chart="解释"] .stat-report-trend:has(> .stat-metric-tabs) {
-  grid-template-rows: auto minmax(0, 1fr);
-  --stat-report-plot-min: max(126px, calc(var(--stat-plot-height) - var(--stat-metric-row)));
-}
-[data-fit-chart="解释"] .stat-metric-tabs { justify-self: start; }
-
 @media (min-width: 1280px) and (max-width: 1390px) {
   .stat-content[data-layout] .stat-filter-actions { flex-basis: auto; }
   .stat-content[data-layout] .stat-project-filters > label .stat-select { min-width: 76px; }
@@ -454,13 +489,5 @@ body:has(.stat-page) > .single-select-options .single-select-keyboard-option { o
 }
 
 @media (max-height: 660px) {
-  .stat-content[data-layout="compact"] {
-    --stat-card-gap: 8px;
-    --stat-plot-height: 126px;
-    padding-block: 6px;
-  }
-  .stat-content[data-layout="compact"] .stat-filters,
-  .stat-content[data-layout="compact"] .stat-kpi { padding-block: 6px; }
-  .stat-content[data-layout="compact"] .stat-panel { padding-block: 8px; }
-  .stat-content[data-layout] .stat-report-trend { padding-block: 3px 6px; }
+  .stat-annual-report .stat-report-trend { padding-block-end: 6px; }
 }

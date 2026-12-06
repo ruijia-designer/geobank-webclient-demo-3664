@@ -12,7 +12,6 @@ import type { Section, StatRecord } from './statistics/data';
 import { formatValue, storageUnit, sumBy, total, useStatText, volume } from './statistics/presentation';
 import { SpecialtyPanels, SummaryPanels } from './statistics/StatisticsPanels';
 import ProjectMatrix from './statistics/ProjectMatrix';
-import kpiIllustrations from './statistics/kpi-illustrations.svg?url&no-inline';
 import './statistics/StatisticsPage.css';
 
 type Report = '主页' | Section;
@@ -57,11 +56,9 @@ function Metrics({ rows, section, governance = false }: { rows: StatRecord[]; se
   }
   return <dl className={isSummary ? 'stat-metrics stat-metrics-summary' : 'stat-metrics stat-metrics-specialty'}>
     {cards.map(([label, n, u, Icon]) =>
-    <div key={label} className="card stat-kpi">
+    <div key={label} className="card stat-kpi" data-art={typeof Icon === 'string' ? Icon : undefined}>
       <dt>{t(label)}
-        {typeof Icon === 'string'
-          ? <svg className="stat-kpi-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href={kpiIllustrations + '#' + Icon} /></svg>
-          : <Icon className="stat-kpi-art" aria-hidden="true" />}
+        {typeof Icon !== 'string' && <Icon className="stat-kpi-art" aria-hidden="true" />}
       </dt>
       <dd>{formatValue(n)}{t(u) && <small>{t(u)}</small>}</dd>
     </div>)}</dl>;
@@ -111,7 +108,6 @@ function Dashboard({ role }: { role: Role }) {
   const scroll = useRef<HTMLDivElement>(null);
   const [filtersBySection, setFiltersBySection] = useState<Partial<Record<Section, ProjectFilters>>>({});
   const seismic = section === '采集' || section === '处理' || section === '解释';
-  const layout = section === '采集' ? 'acquisition' : seismic ? 'compact' : undefined;
   const filters = seismic ? filtersBySection[section] ?? allProjects : allProjects;
   const sectionRows = useMemo(() => section === '主页' ? scope.rows : scope.rows.filter(row => row.section === section), [scope.rows, section]);
   const rows = useMemo(() => seismic ? sectionRows.filter(row => matchesProjectFilters(row, filters)) : sectionRows, [sectionRows, seismic, filters]);
@@ -136,7 +132,7 @@ function Dashboard({ role }: { role: Role }) {
     <div className="stat-workspace-frame">
       <div className="stat-workspace" ref={scroll}>
         <div className={section === '主页' ? 'stat-content stat-content-summary' : 'stat-content stat-content-specialty'}
-          data-layout={layout}>
+          data-layout={seismic ? 'seismic' : undefined}>
           <StatisticsFilters scope={scope} matchProjectWidths={section === '主页'} onReset={() => { scope.reset(); setFilters(allProjects); }}
             projectControls={seismic && <ProjectFilterFields section={section} rows={sectionRows} values={filters} onChange={setFilters} />} />
           <Metrics rows={rows} section={section} />

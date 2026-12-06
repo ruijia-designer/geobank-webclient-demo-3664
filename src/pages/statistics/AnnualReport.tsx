@@ -1,10 +1,11 @@
 import { useId, useState } from 'react';
 import { ChartColumn, Table2 } from 'lucide-react';
-import { CartesianChart, DonutChart } from './Charts';
+import { CartesianChart, DonutChart, type ChartAxisLabels } from './Charts';
 import type { StatRecord } from './data';
 import { cumulative, formatValue, sumBy, total, useStatText } from './presentation';
 import type { Measure } from './presentation';
 import { StatisticsTabs } from './StatisticsTabs';
+import { SingleSelect } from '../../components/SingleSelect';
 import './AnnualReport.css';
 
 interface Column {
@@ -65,15 +66,16 @@ const reportTopics: Record<ReportSection, Topic[]> = {
   ],
 };
 
-export function AnnualQuantityChart({ years, values, label, unit, type = 'bar', metricBars = false, axisTitle }: {
+export function AnnualQuantityChart({ years, values, label, unit, type = 'bar', metricBars = false, axisTitle, reserveAxes }: {
   years: number[]; values: number[]; label: string; unit: string;
   type?: 'bar' | 'line'; metricBars?: boolean; axisTitle?: string;
+  reserveAxes?: ChartAxisLabels;
 }) {
   const t = useStatText();
   const annual = { label, values, type };
   return <CartesianChart label={label} labels={years.map(String)} unit={unit} axisTitle={axisTitle || unit || t('数量')}
     rightUnit={unit} rightAxisTitle={unit ? t('累积（{unit}）', { unit }) : t('累积数量')}
-    metricBars={metricBars}
+    metricBars={metricBars} reserveAxes={reserveAxes}
     series={[
       annual,
       { label: t('{name}累积', { name: label }), values: cumulative(values), type: 'line', axis: 'right', cumulativeOf: annual },
@@ -104,12 +106,28 @@ export default function AnnualReport({ section, years, buckets }: Props) {
   const breakdown = topic.breakdown;
   const multiMetric = topic.columns.length > 1;
   const isWorkload = topic.title === '工作量统计';
+  // Shared gutters keep the year positions fixed across sections and metrics.
+  const units = [...new Set(Object.values(reportTopics).flat().flatMap(item =>
+    item.breakdown ? [t(item.breakdown.unit)] : item.columns.map(col => t(col.unit ?? ''))))];
+  const reserveAxes = {
+    left: ['9,999', ...units],
+    right: ['9,999', ...units.map(unit => unit ? t('累积（{unit}）', { unit }) : t('累积数量'))],
+  };
 
-  return <section className="card stat-annual-report" aria-label={t(section + '统计')}
-    data-fit-chart={view === 'chart' && (section === '解释' || (section === '处理' && isWorkload)) ? section : undefined}>
+  return <section className="card stat-annual-report" data-report-section={section} aria-label={t(section + '统计')}>
     <header className="stat-report-head">
       <StatisticsTabs className="stat-report-tabs" id={id} label={t(section + '统计类别')}
         items={topics.map(topic => t(topic.title))} active={active} onChange={setActive} />
+      {view === 'chart' && multiMetric && !isWorkload && !breakdown && <div className="stat-report-metrics">
+        <StatisticsTabs className="stat-metric-tabs" id={metricId} label={t(topic.title)}
+          items={topic.columns.map(col => t(col.label))} active={metricIndex} onChange={setMetricIndex} />
+        <div className="stat-report-metric-picker">
+          <SingleSelect className="stat-select" aria-label={t(topic.title)} value={metricIndex}
+            aria-controls={metricId + '-panel'} onChange={e => setMetricIndex(Number(e.target.value))}>
+            {topic.columns.map((col, i) => <option key={col.label} value={i}>{t(col.label)}</option>)}
+          </SingleSelect>
+        </div>
+      </div>}
       <div className="stat-report-view" role="group" aria-label={t('显示方式')}>
         <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')}>
           <Table2 size={15} aria-hidden="true" />{t('表格')}
@@ -139,24 +157,21 @@ export default function AnnualReport({ section, years, buckets }: Props) {
           </tr></tfoot>
         </table>
       </div> : isWorkload ? <div className="stat-report-trend">
-        <CartesianChart label={t(topic.title)} labels={years.map(String)} unit={topic.columns[1].unit} rightUnit={topic.columns[0].unit}
+        <CartesianChart reserveAxes={reserveAxes} label={t(topic.title)} labels={years.map(String)} unit={topic.columns[1].unit} rightUnit={topic.columns[0].unit}
           series={[
             { label: t(topic.columns[1].label), values: values.map(row => row[1]), type: 'bar' },
             { label: t(topic.columns[0].label), values: values.map(row => row[0]), type: 'line', axis: 'right' },
           ]} />
       </div> : !breakdown ? <div className="stat-report-trend">
-        {multiMetric && <StatisticsTabs className="stat-metric-tabs" id={metricId}
-          label={t(topic.title)}
-          items={topic.columns.map(col => t(col.label))} active={metricIndex} onChange={setMetricIndex} />}
         <div role={multiMetric ? 'tabpanel' : undefined} id={multiMetric ? metricId + '-panel' : undefined}
           aria-labelledby={multiMetric ? metricId + '-tab-' + metricIndex : undefined}>
           <AnnualQuantityChart years={years} label={t(metric.label)} unit={t(metric.unit ?? '')}
-            values={values.map(row => row[metricIndex])} metricBars />
+            values={values.map(row => row[metricIndex])} reserveAxes={reserveAxes} metricBars />
         </div>
       </div> : <div className="stat-report-breakdown">
         <div>
           <AnnualQuantityChart years={years} label={t(breakdown.seriesLabel)} unit={t(breakdown.unit)}
-            values={annualTotals} type={breakdown.trendType} metricBars={breakdown.trendType === 'bar'} />
+            values={annualTotals} reserveAxes={reserveAxes} type={breakdown.trendType} metricBars={breakdown.trendType === 'bar'} />
         </div>
         <div><h3>{t(breakdown.detailTitle)}</h3>
           {breakdown.detailView === 'donut' ? <DonutChart interactiveLegend label={t(breakdown.detailTitle)}

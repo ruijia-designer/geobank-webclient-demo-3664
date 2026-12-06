@@ -24,10 +24,8 @@ function Panel({ title, detail, children }: PanelProps) {
   </section>;
 }
 
-function PanelValue({ value, unit, year }: { value: number; unit: string; year?: number }) {
-  const t = useStatText();
+function PanelValue({ value, unit }: { value: number; unit: string }) {
   return <span className="stat-panel-value">
-    {year !== undefined && <small>{t('{year}年', { year })}</small>}
     <strong>{formatValue(value)}</strong>{unit && <span>{unit}</span>}
   </span>;
 }
@@ -101,7 +99,6 @@ export function SummaryPanels({ rows, inventoryRows, years, basin }: {
   const yearGroups = annualBuckets(rows, years).map(group => splitBy(group, row => row.section));
   const inventoryBySection = splitBy(inventoryRows, row => row.section);
   const snapshots = demoStorageHistory.filter(point => years.includes(point.year));
-  const latestYear = years.at(-1);
   const catalog = getProjectTypeCatalogRows();
   const categories = sections.map(section => {
     const byYear = yearGroups.map(group => group.get(section) ?? []);
@@ -120,17 +117,16 @@ export function SummaryPanels({ rows, inventoryRows, years, basin }: {
   }));
   const regions = distribution(rows, basin ? r => r.block : r => r.basin, r => r.volumeGB / 1000).filter(d => d.value > 0);
   const [latestStorage, storageSuffix] = storageUnit(total(categories.map(s => s.historicalTB.at(-1) ?? 0)) * 1000);
-  const latestProjects = total(categories.map(s => s.counts.at(-1) ?? 0));
   const ownerCount = total(unitData.map(s => s.children.length));
   return <div className="stat-chart-grid">
-    <Panel title={t('增长趋势')} detail={<PanelValue value={latestStorage} unit={storageSuffix} year={latestYear} />}>
+    <Panel title={t('增长趋势')} detail={<PanelValue value={latestStorage} unit={storageSuffix} />}>
       <CartesianChart label={t('增长趋势')} kind="stacked-area" unit="TB" labels={snapshots.map(p => String(p.year))}
         series={categories.map(({ label, color, historicalTB }) => ({ label, color, values: historicalTB }))} />
     </Panel>
     <Panel title={t('数据分布')} detail={<PanelValue value={regions.length} unit={t('个')} />}>
       <TreemapChart fillHeight label={t('数据分布')} unit="TB" data={regions.map(d => ({ ...d, label: t(d.label) }))} />
     </Panel>
-    <ProjectBarsPanel title={t('项目统计')} detail={<PanelValue value={latestProjects} unit={t('个')} year={latestYear} />}
+    <ProjectBarsPanel title={t('项目统计')} detail={<PanelValue value={rows.length} unit={t('个')} />}
       labels={years.map(String)} unit={t('个')} axisTitle={t('项目数')}
       series={categories.map(({ label, color, counts }) => ({ label, color, values: counts }))} />
     <Panel title={t('归属单位')} detail={<PanelValue value={ownerCount} unit={t('个')} />}>
@@ -173,6 +169,14 @@ export function SpecialtyPanels({ rows, section, years }: { rows: StatRecord[]; 
     </div>;
   }
 
+  // The longest dimension labels and the optional total determine how much room
+  // the annual legend needs in this language and at the current card width.
+  const dimensionLabels = ['二维', '三维', '二维+三维'].map(name => t(name));
+  const legendLayout = [
+    ...dimensionLabels.map(label => ({ label })),
+    ...dimensionLabels.map(name => ({ label: t('{name}累积', { name }), type: 'line' as const })),
+    { label: t('项目累积'), type: 'line' as const },
+  ];
   const cumulativeSeries: ChartSeries[] = annualSeries.map(series => ({
     label: t('{name}累积', { name: series.label }), values: cumulative(series.values), color: series.color,
     type: 'line', axis: 'right', cumulativeOf: series,
@@ -184,7 +188,7 @@ export function SpecialtyPanels({ rows, section, years }: { rows: StatRecord[]; 
   return <div className="stat-panels">
     <div className="stat-chart-grid">
       <ProjectBarsPanel title={t('项目年度分布')} labels={labels} unit={t('个')} rightUnit={t('个')}
-        axisTitle={t('项目数')} rightAxisTitle={t('累积项目数')}
+        axisTitle={t('项目数')} rightAxisTitle={t('累积项目数')} legendLayout={legendLayout}
         series={[...annualSeries, ...cumulativeSeries]} />
       {sharePanel}
     </div>

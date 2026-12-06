@@ -18,6 +18,7 @@ export type ChartDatum = { label: string; value: number; color?: string };
 export type ChartBranch = ChartDatum & { children?: ChartDatum[] };
 
 type DistributionProps<T extends ChartDatum = ChartDatum> = { data: T[]; unit?: string; label?: string };
+export type ChartAxisLabels = { left: string[]; right: string[] };
 type SeriesProps = {
   labels: string[];
   series: ChartSeries[];
@@ -27,6 +28,8 @@ type SeriesProps = {
   rightUnit?: string;
   axisTitle?: string;
   rightAxisTitle?: string;
+  reserveAxes?: ChartAxisLabels;
+  legendLayout?: Pick<ChartSeries, 'label' | 'type'>[];
   label?: string;
 };
 
@@ -156,7 +159,7 @@ function areaPointSizes(layers: number[][], y: (value: number) => number) {
   return { idleRadius: Math.min(2.2, diameter * 0.4), activeRadius: (diameter - strokeWidth) / 2, strokeWidth };
 }
 
-export function CartesianChart({ labels, series, kind = 'grouped', metricBars = false, unit = '', rightUnit = '', axisTitle = unit, rightAxisTitle = rightUnit, label }: SeriesProps) {
+export function CartesianChart({ labels, series, kind = 'grouped', metricBars = false, unit = '', rightUnit = '', axisTitle = unit, rightAxisTitle = rightUnit, label, reserveAxes, legendLayout }: SeriesProps) {
   const { locale } = useTranslation();
   const { ref, width, height } = useChartSize(640, 178, true);
   const stackClipId = useId();
@@ -187,13 +190,13 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
   const steps = right.length ? axisIntervals : primary.steps;
   const top = Math.min(27, height * 0.22), bottom = height - Math.min(27, height * 0.24);
   const ticks = Array.from({ length: steps + 1 }, (_, i) => bottom - (bottom - top) * i / steps);
-  const axisInset = (title: string, interval: number) => {
-    const texts = [title, ...ticks.map((_, i) => axisLabel(i * interval))];
+  const axisInset = (title: string, interval: number, reserved: string[] = []) => {
+    const texts = [title, ...reserved, ...ticks.map((_, i) => axisLabel(i * interval))];
     const textWidth = (text: string) => Array.from(text).reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 12 : 7), 0);
     return Math.max(32, ...texts.map(text => textWidth(text) + 12));
   };
-  const x0 = axisInset(axisTitle, primary.interval);
-  const rightInset = right.length ? axisInset(rightAxisTitle, secondary.interval) : 16;
+  const x0 = axisInset(axisTitle, primary.interval, reserveAxes?.left);
+  const rightInset = right.length ? axisInset(rightAxisTitle, secondary.interval, reserveAxes?.right) : 16;
   const x1 = Math.max(x0 + 10, width - rightInset);
   const alignEndpoints = stack && labels.length > 1;
   const step = (x1 - x0) / (alignEndpoints ? labels.length - 1 : labels.length);
@@ -209,7 +212,7 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
   const barGroupWidth = Math.min(88, step * 0.68);
   const barSlot = stackedBars ? barGroupWidth : barGroupWidth / Math.max(1, bars.length);
   const barWidth = Math.max(0.6, Math.min(48, barSlot * 0.83));
-  const seriesColor = (s: ChartSeries, i: number) => metricBars && s.type !== 'line' ? 'var(--gb-metric-fill)' : paint(s, i);
+  const seriesColor = (s: Pick<ChartSeries, 'color' | 'type'>, i: number) => metricBars && s.type !== 'line' ? 'var(--gb-metric-fill)' : paint(s, i);
   const comparisons: ComparisonRow[] = series.flatMap((line, i) => {
     const annual = line.cumulativeOf;
     if (!annual) return [];
@@ -242,6 +245,11 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
     }) : tipRows(i).map(row => row.label + ' ' + row.text);
     return [labels[i], ...descriptions].join(locale === 'zh' ? '，' : ', ');
   };
+  const renderLegend = (items: Pick<ChartSeries, 'label' | 'color' | 'type'>[], sizing = false) =>
+    <div className="gb-chart-key" aria-hidden={sizing || undefined}>{items.map((s, i) => <span key={s.label}>
+      <i className={s.type === 'line' ? 'gb-line-key' : undefined} style={{ background: seriesColor(s, i) }} />{s.label}
+    </span>)}</div>;
+  const legend = series.length > 1 && renderLegend(series);
   return <div className="gb-chart-series" data-kind={kind}>
     <div className="gb-chart-plot" ref={ref} onMouseLeave={() => setActive(null)}>
       <svg viewBox={`0 0 ${width} ${height}`} height={height} role="group" aria-label={label || (locale === 'zh' ? '年度统计图' : 'Annual statistics')}>
@@ -334,9 +342,7 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
         ? <ComparisonTip year={labels[at]} index={at} anchor={x(at) / width} rows={comparisons} />
         : <ChartTip title={labels[at]} rows={tipRows(at)} anchor={x(at) / width} />)}
     </div>
-    {series.length > 1 && <div className="gb-chart-key">{series.map((s, i) => <span key={s.label}>
-      <i className={s.type === 'line' ? 'gb-line-key' : undefined} style={{ background: seriesColor(s, i) }} />{s.label}
-    </span>)}</div>}
+    {legendLayout ? <div className="gb-chart-key-slot">{legend}{renderLegend(legendLayout, true)}</div> : legend}
   </div>;
 }
 

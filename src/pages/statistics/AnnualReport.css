@@ -46,13 +46,16 @@
   gap: 5px; border: 1px solid transparent; background: transparent; color: var(--stat-muted);
   line-height: 20px; padding: 2px 8px; border-radius: 3px;
 }
-.stat-report-view button:hover { color: var(--stat-ink); background: var(--stat-hover); }
-.stat-report-view button[aria-pressed="true"] {
+.stat-report-view button:hover,
+.stat-metric-tabs button:hover { color: var(--stat-ink); background: var(--stat-hover); }
+.stat-report-view button[aria-pressed="true"],
+.stat-metric-tabs button[aria-selected="true"] {
   color: var(--stat-accent);
   background: var(--stat-hover);
   border-color: color-mix(in srgb, var(--stat-accent) 45%, var(--stat-line));
 }
-.stat-report-view button:focus-visible { outline: 2px solid var(--stat-accent); outline-offset: 1px; }
+.stat-report-view button:focus-visible,
+.stat-metric-tabs button:focus-visible { outline: 2px solid var(--stat-accent); outline-offset: 1px; }
 .stat-report-table-wrap { overflow-x: auto; }
 .stat-report-table {
   width: 100%; border-collapse: collapse; table-layout: fixed;
@@ -71,7 +74,6 @@
 .stat-report-table tbody tr:hover { background: var(--stat-hover); }
 .stat-report-table tfoot :is(th, td) { color: var(--stat-accent); font-weight: 650; background: var(--stat-overlay); border-bottom: 0; }
 .stat-report-trend { padding: 13px 18px 15px; }
-.stat-report-trend > .stat-metric-tabs { margin-bottom: 8px; }
 .stat-report-breakdown { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
 .stat-report-breakdown > div { min-width: 0; padding: 15px 18px; }
 .stat-report-breakdown > div + div { border-inline-start: 1px solid var(--stat-line); }
