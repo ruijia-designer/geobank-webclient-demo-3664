@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Building2, createLucideIcon, Database, Files, FolderCheck, FolderClock,
   Folders, LayoutDashboard, Mountain, Route } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -118,7 +118,7 @@ function Dashboard({ role }: { role: Role }) {
   return <main className="stat-page" data-theme="light" data-section={section === '非地震' ? 'non-seismic' : undefined}>
     <h1 className="stat-page-heading">{t('统计分析')}</h1>
     <aside className="stat-sidebar">
-      <nav aria-label={t('统计分类')}>
+      <nav aria-label={t('统计分类')} style={{ '--stat-nav-index': reports.indexOf(section) } as CSSProperties}>
         {reports.map(name => {
           const Icon = menu[name];
           return <button type="button" key={name} className={section === name ? 'active' : undefined}

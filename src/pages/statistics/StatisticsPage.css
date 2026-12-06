@@ -68,18 +68,36 @@ body:has(.stat-page[data-theme="light"]) > :is(.single-select-options, .project-
 }
 :lang(en) .stat-sidebar { flex-basis: 116px; }
 .stat-sidebar nav {
+  --stat-nav-gap: 4px;
+  position: relative;
   min-height: 0;
   display: grid;
   grid-auto-rows: clamp(48px, 8dvh, 84px);
   align-items: center;
-  gap: 4px;
+  gap: var(--stat-nav-gap);
   padding: 9px 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
   scroll-padding-block: 9px;
 }
+.stat-sidebar nav::before {
+  content: '';
+  position: absolute;
+  grid-area: 1 / 1 / 2 / 2;
+  inset: 0;
+  pointer-events: none;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 90%);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 16%);
+  transform: translateY(calc(var(--stat-nav-index) * (100% + var(--stat-nav-gap))));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stat-sidebar nav::before { transition: transform 240ms cubic-bezier(.2, .8, .2, 1); }
+}
 .stat-sidebar nav button {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -98,13 +116,9 @@ body:has(.stat-page[data-theme="light"]) > :is(.single-select-options, .project-
   transition: background-color .15s, color .15s;
 }
 .stat-sidebar nav svg { flex: none; }
-.stat-sidebar nav button:hover { background: rgb(0 0 0 / 12%); }
+.stat-sidebar nav button:not(.active):hover { background: rgb(0 0 0 / 12%); }
 .stat-sidebar nav button.active {
   color: color-mix(in srgb, var(--blue) 75%, black);
-  background: rgb(255 255 255 / 90%);
-  border-color: rgb(255 255 255 / 70%);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 3px 8px rgb(0 0 0 / 16%);
   font-weight: 650;
 }
 .stat-page .stat-sidebar nav button:focus-visible {
