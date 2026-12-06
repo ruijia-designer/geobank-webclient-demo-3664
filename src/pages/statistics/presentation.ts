@@ -27,7 +27,7 @@ const english: Record<string, string> = {
   '维数': 'Dimension',
   '项目累积': 'Cumulative projects', '累积项目数': 'Cumulative projects', '累积数量': 'Cumulative count',
   '累积（{unit}）': 'Cumulative ({unit})', '项目维度占比': 'Survey dimensions', '工作量统计': 'Workload',
-  '测线长度': 'Survey line length', '施工面积': 'Survey area', '处理长度': 'Processing length',
+  '测线长度': 'Survey line length', '处理长度': 'Processing length',
   '处理面积': 'Processing area', '解释长度': 'Interpretation length', '解释面积': 'Interpretation area',
   '激发点统计': 'Shot points', '炮点': 'Shot points', '震源类型': 'Source types',
   '炸药震源': 'Explosives', '可控震源': 'Vibroseis', '气枪': 'Air gun', '气爆震源': 'Gas explosion',

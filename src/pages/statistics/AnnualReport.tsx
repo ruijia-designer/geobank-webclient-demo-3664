@@ -38,7 +38,7 @@ function workload(length: string, area: string): Topic {
 
 const reportTopics: Record<ReportSection, Topic[]> = {
   '采集': [
-    workload('测线长度', '施工面积'),
+    workload('测线长度', '满覆盖面积'),
     { title: '激发点统计', columns: ['炸药震源', '可控震源', '气枪', '气爆震源'].map((label, i) => ({
       label, read: row => row.shots[i],
     })), breakdown: { totalLabel: '炮点总数', unit: '炮', trendType: 'bar', seriesLabel: '炮点',

@@ -47,7 +47,7 @@ function Metrics({ rows, section, governance = false }: { rows: StatRecord[]; se
     if (!governance) cards.push(owners);
   } else {
     const length = section === '采集' ? '测线长度' : section + '长度';
-    const area = section === '采集' ? '施工面积' : section + '面积';
+    const area = section === '采集' ? '满覆盖面积' : section + '面积';
     const files: Kpi = section === '采集' ? ['表层调查', sumBy(rows, r => total(r.surveys)), '个', Mountain] :
       section === '处理' ? ['速度文件', sumBy(rows, r => r.velocityFiles), '份', Files] :
         ['层位文件', sumBy(rows, r => r.horizonFiles), '份', Files];
