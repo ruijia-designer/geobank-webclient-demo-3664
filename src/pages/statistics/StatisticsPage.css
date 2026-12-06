@@ -188,16 +188,22 @@ body:has(.stat-page[data-theme="light"]) > :is(.single-select-options, .project-
 .stat-content-summary .gb-chart-wheel { flex: none; width: min(100cqh, 52cqw, 340px); }
 .stat-filters {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
   min-width: 0;
-  padding: 13px 18px;
+  height: 62px;
+  /* The space below the controls also accommodates the horizontal scrollbar. */
+  padding: 13px 18px 0;
   overflow-x: auto;
   white-space: nowrap;
 }
 /* Keep the toolbar's scroll track in view below the site's 1050px desktop minimum. */
 @media (max-width: 1050px) {
   .stat-filters { max-width: calc(100% + 100vw - 1050px); }
+}
+/* Leave room for the system scrollbar in high-contrast mode. */
+@media (forced-colors: active) {
+  .stat-filters { padding-block-start: 10px; }
 }
 @media (forced-colors: none) {
   .stat-filters::-webkit-scrollbar { height: 7px; }
