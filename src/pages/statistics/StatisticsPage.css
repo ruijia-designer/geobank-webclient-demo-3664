@@ -195,6 +195,10 @@ body:has(.stat-page[data-theme="light"]) > :is(.single-select-options, .project-
   overflow-x: auto;
   white-space: nowrap;
 }
+/* Keep the toolbar's scroll track in view below the site's 1050px desktop minimum. */
+@media (max-width: 1050px) {
+  .stat-filters { max-width: calc(100% + 100vw - 1050px); }
+}
 @media (forced-colors: none) {
   .stat-filters::-webkit-scrollbar { height: 11px; }
   .stat-filters::-webkit-scrollbar-track { background: var(--stat-overlay); }
@@ -209,11 +213,24 @@ body:has(.stat-page[data-theme="light"]) > :is(.single-select-options, .project-
 .stat-filter-actions { display: flex; align-items: center; gap: 12px; margin-inline-start: auto; }
 .stat-filters.stat-project-filters {
   --dropdown-arrow-inset: 10px;
-  gap: clamp(8px, .85vw, 16px);
+  gap: clamp(8px, .7vw, 12px);
 }
-.stat-filters.stat-project-filters > label { gap: 6px; }
-.stat-project-filters > label .stat-select { width: clamp(144px, 11vw, 180px); min-width: 0; text-overflow: ellipsis; }
-.stat-project-filters .stat-range .stat-select { min-width: 86px; }
+.stat-filters.stat-project-filters > label {
+  display: grid;
+  grid-template-columns: max-content minmax(76px, 1fr);
+  flex: 0 1 auto;
+  gap: 6px;
+}
+.stat-project-filters > label:has(> .stat-region) {
+  grid-template-columns: max-content max-content minmax(140px, 1fr);
+}
+.stat-project-filters > label .stat-select {
+  width: 180px;
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.stat-project-filters .stat-range .stat-select { width: 86px; }
 .stat-filters > label, .stat-range { display: inline-flex; gap: 9px; align-items: center; color: var(--stat-muted); }
 .stat-filters > label > svg, .stat-range > svg { color: var(--stat-accent); flex: none; }
 .stat-select {
