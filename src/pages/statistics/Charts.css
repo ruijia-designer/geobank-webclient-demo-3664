@@ -8,7 +8,6 @@
   --gb-series-indigo: #799fff;
   --gb-series-aqua: #76deee;
   --gb-metric-fill: #65d4ff;
-  --gb-metric-active: #a1ecff;
   --gb-chart-shadow: #030e1f65;
 }
 
@@ -22,12 +21,34 @@
   --gb-series-indigo: #4f72d4;
   --gb-series-aqua: #169db6;
   --gb-metric-fill: var(--blue, #0a6f9e);
-  --gb-metric-active: #06658d;
   --gb-chart-shadow: #173f5826;
 }
 
-.gb-metric-bar { fill: var(--gb-metric-fill); }
-.gb-metric-bar.is-active { fill: var(--gb-metric-active); }
+.gb-chart-plot rect[data-year-active] {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.gb-chart-plot rect[data-year-active="true"] {
+  fill: color-mix(in srgb, currentColor 88%, #eaf5ff);
+  transform: scaleX(1.08);
+}
+.gb-chart-plot circle[data-year-active="true"] {
+  r: 4.8px;
+  stroke-width: 2.8px;
+}
+
+.gb-chart-series[data-kind="stacked-area"] { --gb-tip-gap: 16px; }
+.gb-chart-series[data-kind="stacked-area"] .gb-chart-cursor { stroke-width: 1.5; }
+.stat-content-summary .gb-chart-series[data-kind="stacked-area"] .gb-area-point-active {
+  fill: var(--stat-choice-bg);
+  stroke: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gb-area-points circle { transition: r 120ms ease-out, stroke-width 120ms ease-out; }
+  .gb-chart-plot rect[data-year-active] { transition: fill 120ms ease-out, transform 120ms ease-out; }
+  .gb-chart-plot circle[data-year-active] { transition: r 120ms ease-out, stroke-width 120ms ease-out; }
+}
 
 .gb-chart-series,
 .gb-chart-tree,
@@ -52,10 +73,9 @@
   background: transparent;
   color: inherit;
   text-align: right;
-  font-size: 12px;
   font-weight: 400;
 }
-.gb-comparison-tip thead th { color: var(--stat-muted); font-size: 11px; }
+.gb-comparison-tip thead th { color: var(--stat-muted); }
 .gb-comparison-tip tbody th { width: 40%; text-align: left; }
 .gb-comparison-tip tbody th span {
   display: -webkit-box;
@@ -80,6 +100,9 @@
   padding-block: 6px;
   border: 0;
 }
+.stat-chart-grid .gb-comparison-tip .gb-comparison-total {
+  border-top: 1px solid color-mix(in srgb, var(--stat-grid, #2b4357) 72%, var(--stat-panel, #182f43));
+}
 .stat-chart-grid .gb-comparison-tip tbody th { padding-inline-start: 0; }
 .stat-chart-grid .gb-comparison-tip tbody tr:last-child > * { padding-bottom: 0; }
 
@@ -101,11 +124,11 @@
 .gb-chart-tick,
 .gb-chart-unit {
   fill: var(--stat-muted, #a8bdcc);
-  font-size: 11px;
+  font-size: var(--font-caption);
 }
 
-.gb-chart-unit {
-  font-size: 11.5px;
+:is(.gb-chart-axis-left, .gb-chart-axis-right) .gb-chart-tick {
+  font-size: var(--font-body);
 }
 
 .gb-chart-cursor {
@@ -129,7 +152,6 @@
   gap: 6px 16px;
   padding: 7px 0 0;
   color: var(--stat-muted, #a8bdcc);
-  font-size: 12px;
 }
 
 .gb-chart-key > span {
@@ -181,7 +203,6 @@
   width: min(100%, var(--gb-tip-width));
   padding: 11px 16px;
   pointer-events: none;
-  font-size: 13px;
   line-height: 1.45;
 }
 .gb-chart-tip-title {
@@ -262,7 +283,6 @@
 
 .gb-ring-caption {
   fill: var(--stat-muted, #a8bdcc);
-  font-size: 12px;
   font-weight: 400;
 }
 
@@ -272,7 +292,6 @@
   flex: 0 1 auto;
   min-width: min(112px, 100%);
   max-width: 100%;
-  font-size: 12px;
 }
 
 .gb-ring-legend > span {
@@ -332,13 +351,11 @@
 }
 .gb-chart-tree svg text {
   fill: var(--gb-tile-text);
-  font-size: 13px;
   font-weight: 550;
   pointer-events: none;
 }
 
 .gb-chart-tree svg .gb-tile-ratio {
-  font-size: 12px;
   font-weight: 400;
 }
 
@@ -347,7 +364,6 @@
   display: grid;
   place-items: center;
   color: var(--stat-muted, #a8bdcc);
-  font-size: 13px;
 }
 
 .gb-ring-interactive .gb-chart-wheel {
@@ -411,7 +427,6 @@
   max-width: calc(100% - 4px);
   box-sizing: border-box;
   padding: 10px 12px;
-  font-size: 13px;
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;

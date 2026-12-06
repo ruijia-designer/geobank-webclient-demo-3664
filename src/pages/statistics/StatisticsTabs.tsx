@@ -13,6 +13,7 @@ export function StatisticsTabs({ id, label, items, active, onChange, className }
   const list = useRef<HTMLDivElement>(null);
   return <div ref={list} className={className} role="tablist" aria-label={label}>
     {items.map((text, i) => <button key={text} type="button" id={id + '-tab-' + i}
+      data-label={text}
       role="tab" aria-selected={active === i} tabIndex={active === i ? 0 : -1}
       aria-controls={id + '-panel'} onClick={() => onChange(i)}
       onKeyDown={event => {

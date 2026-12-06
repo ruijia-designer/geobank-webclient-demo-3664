@@ -12,30 +12,39 @@
   flex-wrap: wrap;
   gap: 4px 18px;
   padding: 0 18px;
-  border-bottom: 1px solid var(--stat-line);
+  min-height: 53px;
 }
 .stat-report-tabs, .stat-report-view, .stat-report-view button { display: flex; align-items: center; }
-.stat-report-tabs { gap: 22px; }
+.stat-report-tabs { flex-wrap: wrap; max-width: 100%; gap: 0 22px; }
 .stat-report-tabs button {
   position: relative;
-  min-height: 53px;
+  min-height: 44px;
   padding: 0 2px;
   background: transparent;
   color: var(--stat-muted);
-  font-size: 15px;
   border: 0;
 }
 .stat-report-tabs button[aria-selected="true"] { color: var(--stat-accent); font-weight: 650; }
-.stat-report-tabs button[aria-selected="true"]::after {
-  content: ''; position: absolute; bottom: -1px; left: 0; right: 0;
-  height: 3px; background: var(--stat-accent); border-radius: 2px 2px 0 0;
+/* Keep tab positions stable when a translated label becomes semibold. */
+.stat-report-tabs button::before {
+  content: attr(data-label);
+  display: block;
+  height: 0;
+  visibility: hidden;
+  font-weight: 650;
 }
-.stat-report-tabs button:hover { color: var(--stat-ink); }
+.stat-report-tabs button[aria-selected="true"]::after {
+  content: ''; position: absolute; bottom: 5px; inset-inline: 0; margin-inline: auto;
+  width: 24px; height: 3px; background: var(--stat-accent); border-radius: 2px 2px 0 0;
+}
 .stat-report-tabs button:focus-visible { outline: 2px solid var(--stat-accent); outline-offset: -3px; }
-.stat-report-view { margin: 6px 0; padding: 2px; gap: 2px; background: var(--stat-control); border: 1px solid var(--stat-line); border-radius: 5px; }
+.stat-report-view {
+  margin: 6px 0; padding: 2px; gap: 2px;
+  background: var(--stat-control); border: 1px solid var(--stat-line); border-radius: 5px;
+}
 .stat-report-view button {
   gap: 5px; border: 1px solid transparent; background: transparent; color: var(--stat-muted);
-  font-size: 12px; line-height: 20px; padding: 2px 8px; border-radius: 3px;
+  line-height: 20px; padding: 2px 8px; border-radius: 3px;
 }
 .stat-report-view button:hover { color: var(--stat-ink); background: var(--stat-hover); }
 .stat-report-view button[aria-pressed="true"] {
@@ -54,8 +63,8 @@
   line-height: 20px; color: var(--stat-ink);
 }
 .stat-report-table th:first-child { width: 16%; text-align: start; }
-.stat-report-table thead th { background: var(--stat-overlay); color: var(--stat-ink); font-size: 13px; font-weight: 550; }
-.stat-report-unit { color: var(--stat-muted); font-size: 12px; font-weight: 400; margin-inline-start: 5px; }
+.stat-report-table thead th { background: var(--stat-overlay); color: var(--stat-ink); font-weight: 550; }
+.stat-report-unit { color: var(--stat-muted); font-weight: 400; margin-inline-start: 5px; }
 .stat-report-table tbody th { background: transparent; color: var(--stat-muted); font-weight: 450; }
 .stat-report-table tbody tr { background: var(--stat-panel); }
 .stat-report-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--stat-panel), var(--stat-overlay) 55%); }
