@@ -61,12 +61,12 @@ export function StatisticsFilters({ scope, typeControl, statusControl, projectCo
   const t = useStatText();
   const { basin, setBasin, start, setStart, end, setEnd } = scope;
   return <div className={'card stat-filters' + (projectControls || matchProjectWidths ? ' stat-project-filters' : '')} role="group" aria-label={t('统计工具栏')}>
-    {typeControl}
     <label><MapPin size={16} aria-hidden="true" /><span>{t('地区')}</span>
       <SingleSelect className="stat-select stat-region" value={basin} aria-label={t('地区')} onChange={e => setBasin(e.target.value)}>
         <option value="">{t('全部盆地')}</option>{basins.map(b => <option key={b} value={b}>{t(b)}</option>)}
       </SingleSelect>
     </label>
+    {typeControl}
     {statusControl}
     {projectControls}
     <div className="stat-filter-actions">
