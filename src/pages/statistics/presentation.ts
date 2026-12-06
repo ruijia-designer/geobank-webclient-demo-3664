@@ -18,6 +18,7 @@ const english: Record<string, string> = {
   '待归档项目': 'Unarchived projects', '个': '', '项': '', '家': '', '炮': 'shots', '口': 'wells', '份': 'files', '幅': 'maps',
   '增长趋势': 'Data growth', '数据分布': 'Data distribution', '项目统计': 'Project counts',
   '{year}年': '{year}', '分组柱状图': 'Grouped columns', '堆叠柱状图': 'Stacked columns',
+  '分组': 'Grouped', '堆叠': 'Stacked',
   '柱状图显示方式': 'Column layout', '{name}项目列表': '{name} project list', '状态': 'Status',
   '按年度': 'By year', '盆地数据分布': 'Data by basin', '区块数据分布': 'Data by block',
   '归属单位分布': 'Owning units', '按项目数': 'By project count', '项目年度分布': 'Annual project counts',

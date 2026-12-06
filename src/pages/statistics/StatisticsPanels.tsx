@@ -33,8 +33,8 @@ function PanelValue({ value, unit, year }: { value: number; unit: string; year?:
 }
 
 const barModes = [
-  { stacked: false, label: '分组柱状图', Icon: ChartColumnIncreasing },
-  { stacked: true, label: '堆叠柱状图', Icon: ChartColumnStacked },
+  { stacked: false, label: '分组柱状图', shortLabel: '分组', Icon: ChartColumnIncreasing },
+  { stacked: true, label: '堆叠柱状图', shortLabel: '堆叠', Icon: ChartColumnStacked },
 ] as const;
 
 function ProjectBarsPanel({ title, detail, ...chart }: Omit<ComponentProps<typeof CartesianChart>, 'kind' | 'label'> & {
@@ -70,18 +70,21 @@ function ProjectBarsPanel({ title, detail, ...chart }: Omit<ComponentProps<typeo
   }
 
   return <Panel title={title} detail={<>
-    {multiple && <div className="stat-bar-modes" role="group" aria-label={t('柱状图显示方式')}
+    {detail}
+    {multiple && <div className="stat-bar-modes stat-report-view"
+      role="group" aria-label={t('柱状图显示方式')}
       onMouseLeave={() => setHint(null)}>
-      {barModes.map(({ stacked: mode, label, Icon }) => <button key={label} type="button"
+      {barModes.map(({ stacked: mode, label, shortLabel, Icon }) => <button key={label} type="button"
         aria-label={t(label)} aria-pressed={stacked === mode} aria-describedby={hint?.stacked === mode ? hintId : undefined}
         onMouseEnter={event => showHint(event.currentTarget, mode)} onFocus={event => showHint(event.currentTarget, mode)}
-        onBlur={() => setHint(null)} onClick={() => setStacked(mode)}><Icon size={16} aria-hidden="true" /></button>)}
+        onBlur={() => setHint(null)} onClick={() => setStacked(mode)}>
+        <Icon size={15} aria-hidden="true" />{t(shortLabel)}
+      </button>)}
       {hint && <div className="stat-bar-mode-hint" role="tooltip" id={hintId}
         style={{ left: hint.center, maxWidth: hint.maxWidth }} data-below={hint.below}>
         {t(hint.stacked ? '堆叠柱状图' : '分组柱状图')}
       </div>}
     </div>}
-    {detail}
   </>}>
     <CartesianChart {...chart} label={title} kind={multiple && stacked ? 'stacked-bars' : 'grouped'} />
   </Panel>;
