@@ -69,10 +69,6 @@ export function StatisticsFilters({ scope, typeControl, statusControl, projectCo
     </label>
     {statusControl}
     {projectControls}
-    {matchProjectWidths && projectFields.map(([key, caption]) =>
-      <span key={key} className="stat-filter-sizer" aria-hidden="true">
-        {t(caption)}<span className="stat-select" />
-      </span>)}
     <div className="stat-filter-actions">
       <div className="stat-range"><CalendarRange size={16} aria-hidden="true" /><span>{t('年份')}</span>
         <SingleSelect className="stat-select" aria-label={t('起始年份')} value={start}

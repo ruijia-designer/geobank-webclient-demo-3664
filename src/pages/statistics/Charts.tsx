@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useId, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useState, type PointerEvent } from 'react';
 import { useTranslation } from '../../i18n';
 import './Charts.css';
 
@@ -40,12 +40,13 @@ const positive = (value: number | undefined) => Number.isFinite(value) ? Math.ma
 const valueAt = (series: ChartSeries, index: number) => positive(series.values[index]);
 const sum = (data: ChartDatum[]) => data.reduce((total, item) => total + positive(item.value), 0);
 const amount = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
-function percentage(value: number, total: number) {
-  if (!total || !value) return '0%';
-  if (value / total < 0.001) return '<0.1%';
-  if (value < total && value / total > 0.999) return '>99.9%';
-  return amount.format(Math.round(1000 * value / total) / 10) + '%';
+function percentageValue(value: number, total: number) {
+  if (!total || !value) return '0';
+  if (value / total < 0.001) return '<0.1';
+  if (value < total && value / total > 0.999) return '>99.9';
+  return amount.format(Math.round(1000 * value / total) / 10);
 }
+const percentage = (value: number, total: number) => percentageValue(value, total) + '%';
 
 function useChartSize(initialWidth: number, initialHeight: number, fillHeight: boolean) {
   const [size, setSize] = useState({ width: initialWidth, height: initialHeight });
@@ -70,12 +71,23 @@ function useChartSize(initialWidth: number, initialHeight: number, fillHeight: b
   return { ref, width: size.width, height: fillHeight ? size.height : initialHeight };
 }
 
+function chartHover<T>(value: T, setHovered: (value: T | null) => void) {
+  return {
+    onPointerEnter: (event: PointerEvent) => { if (event.pointerType !== 'touch') setHovered(value); },
+    onPointerLeave: (event: PointerEvent) => { if (event.pointerType !== 'touch') setHovered(null); },
+  };
+}
+
+function preventPointerFocus(event: PointerEvent) {
+  if (event.button === 0) event.preventDefault();
+}
+
 function EmptyChart() {
   const { locale } = useTranslation();
   return <div className="gb-chart-empty">{locale === 'zh' ? '暂无统计数据' : 'No data in this range'}</div>;
 }
 
-type TipLine = { label: string; text: string; color: string };
+type TipLine = { label: string; value: number; color: string };
 function placeTooltip(anchor: number) {
   const right = anchor > 0.5;
   const distance = (right ? 1 - anchor : anchor) * 100;
@@ -88,7 +100,7 @@ function ChartTip({ title, rows, anchor }: { title: string; rows: TipLine[]; anc
     <strong className="gb-chart-tip-title">{title}</strong>
     <dl>{rows.map((row, i) => <Fragment key={i}>
       <dt><i aria-hidden="true" style={{ background: row.color }} />{row.label}</dt>
-      <dd>{row.text}</dd>
+      <dd>{amount.format(row.value)}</dd>
     </Fragment>)}</dl>
   </div>;
 }
@@ -227,7 +239,7 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
       annual: columnTotals('annual'), cumulative: columnTotals('cumulative') });
   }
   const tipRows = (at: number) => series.map((s, i) => ({
-    label: s.label, color: seriesColor(s, i), text: [amount.format(valueAt(s, at)), s.axis === 'right' ? rightUnit : unit].filter(Boolean).join(' ')
+    label: s.label, color: seriesColor(s, i), value: valueAt(s, at),
   }));
   const accumulated = labels.map(() => 0);
   const barBases = { left: labels.map(() => 0), right: labels.map(() => 0) };
@@ -242,7 +254,7 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
       const currentValue = [amount.format(positive(row.annual[i])), unit].filter(Boolean).join(' ');
       return locale === 'zh' ? `${row.label} 当年 ${currentValue}，累积 ${totalValue}` :
         `${row.label} annual ${currentValue}, cumulative ${totalValue}`;
-    }) : tipRows(i).map(row => row.label + ' ' + row.text);
+    }) : series.map(s => [s.label, amount.format(valueAt(s, i)), s.axis === 'right' ? rightUnit : unit].filter(Boolean).join(' '));
     return [labels[i], ...descriptions].join(locale === 'zh' ? '，' : ', ');
   };
   const renderLegend = (items: Pick<ChartSeries, 'label' | 'color' | 'type'>[], sizing = false) =>
@@ -251,7 +263,7 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
     </span>)}</div>;
   const legend = series.length > 1 && renderLegend(series);
   return <div className="gb-chart-series" data-kind={kind}>
-    <div className="gb-chart-plot" ref={ref} onMouseLeave={() => setActive(null)}>
+    <div className="gb-chart-plot" ref={ref}>
       <svg viewBox={`0 0 ${width} ${height}`} height={height} role="group" aria-label={label || (locale === 'zh' ? '年度统计图' : 'Annual statistics')}>
         {stackTotals && <defs>{(['left', 'right'] as const).map(axis =>
           <clipPath key={axis} id={`${stackClipId}-${axis}`}>
@@ -329,7 +341,7 @@ export function CartesianChart({ labels, series, kind = 'grouped', metricBars = 
             }}
             aria-label={describeYear(i)}
             onFocus={() => { setActive(i); setFocused(i); }} onBlur={() => { setActive(null); setFocused(null); }}
-            onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)} onClick={() => setActive(i)} />
+            {...chartHover(i, setActive)} onPointerDown={preventPointerFocus} />
         </g>)}
         {stackedValues.map((values, j) => <g className="gb-area-points" key={series[j].label} color={paint(series[j], j)} fill="currentColor"
           stroke="var(--stat-panel, #112538)" paintOrder="stroke" pointerEvents="none" aria-hidden="true">
@@ -397,11 +409,10 @@ function InteractiveDonut({ data, slices, total, title, unit }: {
   const share = (item: ChartDatum) => percentage(positive(item.value), total);
   const describe = (item: ChartDatum) => [item.label, quantity(item), (zh ? '占比 ' : 'Share ') + share(item)].join(zh ? '，' : ', ');
   const inspect = (name: string) => ({
-    onMouseEnter: () => setHovered(name),
-    onMouseLeave: () => setHovered(null),
+    ...chartHover(name, setHovered),
+    onPointerDown: preventPointerFocus,
     onFocus: () => { setHovered(null); setFocused(name); },
     onBlur: () => setFocused(null),
-    onClick: () => { setHovered(null); setFocused(name); },
   });
   useEffect(() => {
     if (hovered !== null && !data.some(item => item.label === hovered)) setHovered(null);
@@ -417,13 +428,7 @@ function InteractiveDonut({ data, slices, total, title, unit }: {
   }, [current]);
   return <div className="gb-chart-ring gb-ring-interactive" onKeyDown={event => {
     const control = event.target as HTMLElement | SVGElement;
-    const name = control.getAttribute('data-source');
-    if (name === null) return;
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      setHovered(null); setFocused(name);
-      return;
-    }
+    if (!control.hasAttribute('data-source')) return;
     if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const controls = Array.from(control.parentElement!.querySelectorAll<HTMLElement | SVGElement>('[data-source]'));
@@ -438,7 +443,7 @@ function InteractiveDonut({ data, slices, total, title, unit }: {
         <RingArtwork slices={slices} active={activeSlice} />
         {slices.map(s => <path key={s.item.label} className="gb-chart-sector" data-source={s.item.label}
           d={ringPath(s.start, s.end, s.inner, s.outer)} fill="transparent"
-          tabIndex={0} role="button" aria-label={describe(s.item)} {...inspect(s.item.label)} />)}
+          tabIndex={0} role="img" aria-label={describe(s.item)} {...inspect(s.item.label)} />)}
         <RingCenter total={total} caption={[zh ? '合计' : 'Total', unit].filter(Boolean).join(' ')} />
       </svg>
       {/* Size the tooltip track before hover, so wrapped text cannot push a narrow legend away from the pointer. */}
@@ -448,16 +453,16 @@ function InteractiveDonut({ data, slices, total, title, unit }: {
           (shown && Math.cos(angle) >= 0 ? ' gb-ring-detail-lower' : '')}
           role={shown ? 'tooltip' : undefined} aria-hidden={shown ? undefined : true}>
           <strong className="gb-chart-tip-title">{item.label}</strong>
-          <div><span>{zh ? '数量' : 'Count'}</span><b>{quantity(item)}</b></div>
-          <div><span>{zh ? '占比' : 'Share'}</span><b>{share(item)}</b></div>
+          <div><span>{zh ? '数量' : 'Count'}</span><b>{amount.format(positive(item.value))}</b></div>
+          <div><span>{zh ? '占比' : 'Share'}</span><b>{percentageValue(positive(item.value), total)}</b></div>
         </div>;
       })}
     </div>
     <div className="gb-ring-legend" role="group" aria-label={zh ? '图例' : 'Legend'}>
-      {data.map((item, i) => <button key={item.label} type="button" data-source={item.label}
+      {data.map((item, i) => <div key={item.label} className="gb-ring-detail-item" role="img" tabIndex={0} data-source={item.label}
         data-active={current === item} aria-label={describe(item)} {...inspect(item.label)}>
         <i aria-hidden="true" style={{ background: paint(item, i) }} /><span>{item.label}</span><b>{share(item)}</b>
-      </button>)}
+      </div>)}
     </div>
   </div>;
 }
@@ -499,18 +504,19 @@ function RingChart({ data, unit = '', label, variant, interactiveLegend = false 
         {slices.map(s => <path key={s.key} className="gb-chart-sector"
           d={ringPath(s.start, s.end, s.inner, s.outer)} fill="transparent"
           tabIndex={0} role="img" aria-label={[s.parent, s.item.label, amount.format(s.item.value) + ' ' + unit].filter(Boolean).join('，')}
-          onMouseEnter={() => setActive(s.key)} onMouseLeave={() => setActive(null)} onClick={() => setActive(s.key)} onFocus={() => setActive(s.key)} onBlur={() => setActive(null)} />)}
+          {...chartHover(s.key, setActive)} onPointerDown={preventPointerFocus}
+          onFocus={() => setActive(s.key)} onBlur={() => setActive(null)} />)}
         {!hierarchical && variant !== 'pie' && <RingCenter total={total}
           caption={[locale === 'zh' ? '合计' : 'Total', unit].filter(Boolean).join(' ')} />}
       </svg>
     </div>
     <div className="gb-ring-legend">{data.map((d, i) => <span key={d.label}
       data-active={focused?.parent === d.label || focused?.key === String(i)}
-      onMouseEnter={() => setActive(String(i))} onMouseLeave={() => setActive(null)}>
+      {...chartHover(String(i), setActive)}>
       <i style={{ background: paint(d, i) }} /><span title={d.label}>{d.label}</span><b>{percentage(positive(d.value), total)}</b>
     </span>)}</div>
     {focused && <ChartTip title={focused.parent ?? title} rows={[{ label: focused.item.label, color: focused.color,
-      text: [amount.format(focused.item.value), unit].filter(Boolean).join(' ') }]} anchor={0.06} />}
+      value: focused.item.value }]} anchor={0.06} />}
   </div>;
 }
 
@@ -576,10 +582,10 @@ export function TreemapChart({ data, unit = '', label, fillHeight = false }: Dis
       {tiles.map(({ item, index, x, y, w, h }) => <rect key={item.label} className="gb-chart-tile"
         x={x} y={y} width={w} height={h} fill="transparent" tabIndex={0} role="img"
         aria-label={[item.label, amount.format(item.value), unit, percentage(item.value, total)].filter(Boolean).join(' ')}
-        onMouseEnter={() => setActive(index)} onMouseLeave={() => setActive(null)} onClick={() => setActive(index)}
+        {...chartHover(index, setActive)} onPointerDown={preventPointerFocus}
         onFocus={() => setActive(index)} onBlur={() => setActive(null)} />)}
     </svg>
     {hovered && <ChartTip title={title} rows={[{ label: hovered.item.label, color: paint(hovered.item, hovered.index),
-      text: [amount.format(hovered.item.value), unit].filter(Boolean).join(' ') }]} anchor={(hovered.x + hovered.w / 2) / width} />}
+      value: hovered.item.value }]} anchor={(hovered.x + hovered.w / 2) / width} />}
   </div>;
 }

@@ -379,15 +379,11 @@
   align-self: center;
 }
 
-.gb-ring-interactive .gb-chart-sector {
-  cursor: pointer;
-}
-
 .gb-ring-interactive .gb-ring-legend {
   gap: 2px;
 }
 
-.gb-ring-interactive .gb-ring-legend button {
+.gb-ring-detail-item {
   display: grid;
   grid-template-columns: 9px minmax(0, 1fr) auto;
   align-items: center;
@@ -403,17 +399,17 @@
   text-align: start;
 }
 
-.gb-ring-interactive .gb-ring-legend button span {
+.gb-ring-detail-item span {
   overflow-wrap: anywhere;
 }
 
-.gb-ring-interactive .gb-ring-legend button[data-active="true"] {
+.gb-ring-detail-item[data-active="true"] {
   background: var(--stat-hover, #1b374b);
   border-color: var(--stat-line, #30495c);
   color: var(--stat-ink, #e6f2fa);
 }
 
-.gb-ring-interactive .gb-ring-legend button:focus-visible {
+.gb-ring-detail-item:focus-visible {
   outline: 2px solid var(--stat-accent, #67c9f3);
   outline-offset: 1px;
 }
