@@ -56,6 +56,8 @@ const commonEnglish: Record<string, string> = {
   '预览无权限页面': 'Preview no-access page', '退出无权限预览': 'Exit no-access preview',
   '选择语言': 'Choose language', '语言': 'Languages', '仅展示': 'Display only',
   '在线': 'Online', '系统管理': 'System management', '退出登录': 'Sign out', '账户信息': 'Account information', '当前账户': 'Current account',
+  '系统版本': 'System version', '复制系统版本号': 'Copy system version',
+  '版本号已复制': 'Version copied', '请手动复制版本号': 'Please copy the version number manually.',
   '返回项目': 'Back to projects', '无浏览权限': 'Access denied', '您无浏览此项目数据的权限': "You do not have permission to view this project.",
   '关闭': 'Close', '取消': 'Cancel', '保存': 'Save', '确定': 'Confirm', '查看': 'View', '编辑': 'Edit', '新增': 'Add', '删除': 'Delete',
   '重置': 'Reset', '查询': 'Search', '全部': 'All', '请选择': "Please select", '请输入': "Enter a value", '项目类型': "Project type",
