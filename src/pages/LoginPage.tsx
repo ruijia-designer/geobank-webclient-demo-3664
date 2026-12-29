@@ -75,7 +75,7 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
     <main className="geobank-login">
       <section className="brand-panel" aria-label={t('物探数据银行介绍')}>
         <header className="brand-header">
-          <img className="brand-symbol" src="./assets/logo.png" alt={t('中国石油')} width={56} height={56} />
+          <img className="brand-symbol" src="./assets/geobank-white.png" alt="" width={32} height={32} />
           <div className="brand-lockup"><span className="brand-name">KL-GeoBank</span></div>
         </header>
         <div className="brand-content">

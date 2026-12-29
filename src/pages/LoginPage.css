@@ -46,7 +46,7 @@ body.geobank-login-active {
 }
 
 .geobank-login .brand-header { display: flex; align-items: center; gap: 14px; z-index: 2; }
-.geobank-login .brand-symbol { width: 56px; height: 56px; display: block; object-fit: contain; flex: none; border: 0; border-radius: 0; }
+.geobank-login .brand-symbol { display: block; object-fit: contain; flex: none; border: 0; border-radius: 0; }
 .geobank-login .brand-lockup { display: flex; flex-direction: column; gap: 4px; }
 .geobank-login .brand-name { font-weight: 600; font-size: 26px; line-height: 1.2; letter-spacing: .01em; }
 .geobank-login .brand-content { position: relative; margin: auto 0; padding: 76px 0 70px; z-index: 1; }
@@ -172,7 +172,6 @@ body.geobank-login-active {
   .geobank-login { grid-template-columns: minmax(0, 1fr); }
   .geobank-login .brand-panel { min-height: auto; padding: 26px 28px 24px; }
   .geobank-login .brand-header { gap: 10px; }
-  .geobank-login .brand-symbol { width: 44px; height: 44px; }
   .geobank-login .brand-name { font-size: 23px; }
   .geobank-login .brand-content { padding: 38px 0 28px; margin: 0; }
   .geobank-login .brand-title { font-size: clamp(27px, 6.5vw, 36px); margin-bottom: 18px; }
