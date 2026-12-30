@@ -25,10 +25,10 @@ function ProjectFilterIcon(){
 }
 function ProjectColorIcon(){
  return <svg className="overview-mode-icon overview-color-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-  <rect x="2" y="2" width="8" height="8" rx="1.5" fill="#248fb7"/>
-  <rect x="14" y="2" width="8" height="8" rx="1.5" fill="#6bb3cb"/>
-  <rect x="2" y="14" width="8" height="8" rx="1.5" fill="#cc8356"/>
-  <rect x="14" y="14" width="8" height="8" rx="1.5" fill="#8170b5"/>
+  <rect x="3" y="3" width="8" height="8" rx="1.5" fill="#248fb7"/>
+  <rect x="13" y="3" width="8" height="8" rx="1.5" fill="#6bb3cb"/>
+  <rect x="3" y="13" width="8" height="8" rx="1.5" fill="#cc8356"/>
+  <rect x="13" y="13" width="8" height="8" rx="1.5" fill="#8170b5"/>
  </svg>;
 }
 export default function OverviewPage({api}:{api:AppApi}){

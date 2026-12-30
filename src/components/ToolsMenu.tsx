@@ -20,6 +20,7 @@ export interface ResultsPreviewControl { active:boolean;onToggle:()=>void }
 
 export function ToolsMenu({route,onOpen,onOpenReport,resultsPreview}:{route:Route;onOpen:()=>void;onOpenReport:()=>void;resultsPreview?:ResultsPreviewControl}) {
   const {t}=useTranslation();
+  const menuLabel=t('应用');
   const [mode,setMode]=useState<'hover'|'first'|'last'|null>(null);
   const open=mode!==null;
   const root=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null);
@@ -60,10 +61,10 @@ export function ToolsMenu({route,onOpen,onOpenReport,resultsPreview}:{route:Rout
     <button ref={trigger} className={route.page==='governance'?'tools active':'tools'} aria-haspopup="menu" aria-expanded={open} aria-controls={open?menuId:undefined}
       onClick={()=>open && mode!=='hover'?close():show()}
       onKeyDown={event=>{if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();show(event.key==='ArrowUp'?'last':'first');}}}>
-      {t('工具')}<ChevronDown size={16}/>
+      {menuLabel}<ChevronDown size={16}/>
     </button>
-    {open&&<div id={menuId} className="tools-menu" role="menu" aria-label={t('工具')} onKeyDown={moveFocus}>
-      <div className="tools-menu-heading" aria-hidden="true">{t('工具')}</div>
+    {open&&<div id={menuId} className="tools-menu" role="menu" aria-label={menuLabel} onKeyDown={moveFocus}>
+      <div className="tools-menu-heading" aria-hidden="true">{menuLabel}</div>
       <button type="button" role="menuitem" className="tools-menu-item" tabIndex={-1}
         aria-current={route.page==='governance'?'page':undefined} onClick={()=>{close(true);onOpenReport();}}
         aria-label={t('数据治理报告')} aria-describedby={reportDescriptionId}>

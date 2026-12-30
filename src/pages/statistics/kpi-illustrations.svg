@@ -50,12 +50,12 @@
     </g>
   </svg>
 
-  <!-- Contractor team, with the three figures enclosed by an open arc. -->
+  <!-- Contractor team, cropped along the lower edge of the card. -->
   <svg x="480" width="160" height="100" viewBox="0 0 160 100" overflow="hidden">
-    <g transform="translate(52 7) scale(.44)">
+    <g transform="rotate(-12 104 67) translate(42 5) scale(.62)">
       <path d="m104 51 29 17a12 12 0 0 1 6 10v37a12 12 0 0 1-6 10l-29 17a12 12 0 0 1-12 0l-29-17a12 12 0 0 1-6-10V78a12 12 0 0 1 6-10l29-17a12 12 0 0 1 12 0Z"
         stroke="none" fill="url(#sheet)"/>
-      <g fill="none" stroke-width="8">
+      <g fill="none" stroke-width="5">
         <g stroke-opacity=".65">
           <circle cx="42" cy="51" r="12"/>
           <circle cx="158" cy="51" r="12"/>
@@ -66,7 +66,6 @@
           <circle cx="100" cy="40" r="18"/>
           <path d="M74 120V92a17 17 0 0 1 17-17h17a17 17 0 0 1 17 17v28l-9 2-2 30H86l-2-30Z"/>
         </g>
-        <path d="M14 120c-14 36 34 57 85 57 52 0 101-20 87-56" stroke-opacity=".76"/>
       </g>
     </g>
   </svg>

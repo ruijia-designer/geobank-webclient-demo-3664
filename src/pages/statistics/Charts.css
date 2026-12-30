@@ -358,6 +358,30 @@
 .gb-chart-tree svg .gb-tile-ratio {
   font-weight: 400;
 }
+.gb-chart-tree .gb-tile-shape[data-ink="light"] { --gb-tile-text: #fff; }
+.gb-chart-tree .gb-tile-shape[data-ink="dark"] { --gb-tile-text: #15344f; }
+.gb-chart-tree[data-dense="true"] text {
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-weight: 600;
+}
+.gb-chart-tree[data-dense="true"] .gb-tile-ratio {
+  font-size: max(12px, .93em);
+  font-weight: 450;
+}
+.gb-chart-tree .gb-tree-tip {
+  --gb-tip-width: 206px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  width: max-content;
+  max-width: min(100%, var(--gb-tip-width));
+  padding: 8px 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.gb-tree-tip span:last-child { color: var(--stat-muted); }
 
 .gb-chart-empty {
   min-height: 178px;

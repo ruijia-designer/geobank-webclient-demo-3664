@@ -23,11 +23,12 @@ export function Header({api,onLogout,resultsPreview}:{api:AppApi;onLogout:()=>vo
      api.notify(t('请手动复制版本号'));
    }
  }
- const pages:[Page,string][]=[['overview','概览'],['results','成果'],['search','检索'],['statistics','统计'],['approval','审批'],['baseline','基准']];
+ const pages:[Page,string][]=[['overview','概览'],['results','项目'],['search','检索'],['statistics','统计'],['approval','审批'],['baseline','基准']];
  return <header className="site-header"><a className="brand" href="#/overview" onClick={e=>{e.preventDefault();navigate({page:'overview'})}}><img src="./assets/geobank-blue.png" alt="" width={32} height={32}/><div><strong>{t('物探数据银行')}</strong><small>{t('深耕数据价值　赋能智慧勘探')}</small></div></a><nav aria-label={t('顶部导航')}>{pages.map(([page,label])=><button key={page} className={state.route.page===page?'active':''} onClick={()=>navigate({page,section:page==='approval'?'pending':page==='baseline'?'types':undefined})}>{t(label)}</button>)}<ToolsMenu route={state.route} onOpen={()=>setOpen(false)} onOpenReport={()=>navigate({page:'governance'})} resultsPreview={resultsPreview}/></nav><LanguageMenu route={state.route} onOpen={()=>setOpen(false)}/><div className="account" ref={ref}><button className="demo-button" aria-label={t('Demo 用户菜单')} aria-expanded={open} aria-haspopup="menu" onClick={()=>{if(!document.querySelector('[role="dialog"]'))setOpen(v=>!v)}}><span>D</span>Demo</button>
     {open&&<div className="account-menu" role="menu">
       <div className="account-profile"><span className="account-avatar"><UserRound size={36}/><i/></span><div><strong>Demo</strong><small>{t('在线')}</small></div></div>
       <button role="menuitem" onClick={()=>{setOpen(false);navigate({page:'admin'})}}><Shield size={22}/>{t('系统管理')}</button>
+      <button type="button" role="menuitem" onClick={()=>{setOpen(false);api.notify('用户中心暂未开放')}}><UserRound size={22}/>{t('用户中心')}</button>
       <button role="menuitem" onClick={()=>{setOpen(false);onLogout()}}><LogOut size={22}/>{t('退出登录')} <span>Alt Q</span></button>
       <button type="button" role="menuitem" className="account-version" onClick={copyVersion}
         title={t('复制系统版本号')} aria-label={`${t('复制系统版本号')} ${systemVersion}`}>

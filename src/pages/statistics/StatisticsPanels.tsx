@@ -92,6 +92,35 @@ const ownerGroupColors = {
   '科研院所': '#397DA9', '业务中心': '#2C8B80', '事业部': '#766C9C',
 };
 
+// Demo breakdown for this chart only. Each set divides its source block's filtered
+// capacity, without changing the project records used by the other reports.
+type BlockShare = [name: string, percent: number, color: string, lightText?: boolean];
+const sichuanBlocks: Record<string, BlockShare[]> = {
+  川西: [['川西', 60, '#2E709A', true], ['新场', 24, '#7DC3D1'], ['彭州', 16, '#9AD9D6']],
+  安岳: [['安岳', 51, '#247A77', true], ['磨溪', 28, '#C0BFDF'], ['高石', 21, '#B1D3DF']],
+  涪陵: [['涪陵', 43, '#78B8D7'], ['南川', 25, '#F0C892'], ['武隆', 17, '#B5C6E5'], ['丰都', 15, '#E7D5A6']],
+  川北: [['川北', 40, '#76C5BE'], ['元坝', 26, '#A3BAD8'], ['剑阁', 19, '#B7D7B6'], ['广元', 15, '#C9C4E5']],
+  川中: [['川中', 38, '#A1B8DE'], ['龙岗', 34, '#8FCEB6'], ['合川', 28, '#8FC9DC']],
+  威远: [['威远', 43, '#75ADCC'], ['长宁', 32, '#A9DBCC'], ['泸州', 25, '#EDB79E']],
+};
+
+function regionVolumes(rows: StatRecord[], basin: string) {
+  const regions = distribution(rows, r => basin ? r.block : r.basin, r => r.volumeGB);
+  return regions.flatMap(region => {
+    const blocks = basin === '四川盆地' && sichuanBlocks[region.label];
+    if (!blocks) return [{ label: region.label, value: region.value / 1000 }];
+    // Round cumulative GB, so even the displayed TB values sum to the source total.
+    let percent = 0, allocated = 0;
+    return blocks.map(([label, share, color, lightText]) => {
+      percent += share;
+      const through = Math.round(region.value * percent / 100);
+      const value = (through - allocated) / 1000;
+      allocated = through;
+      return { label, value, color, lightText };
+    });
+  }).filter(region => region.value > 0);
+}
+
 export function SummaryPanels({ rows, inventoryRows, years, basin }: {
   rows: StatRecord[]; inventoryRows: StatRecord[]; years: number[]; basin: string;
 }) {
@@ -115,7 +144,7 @@ export function SummaryPanels({ rows, inventoryRows, years, basin }: {
     label: t(kind), value: group.length, color: ownerGroupColors[kind],
     children: distribution(group, r => r.owner, projectCount).map(unit => ({ ...unit, color: ownerColors[unit.label] })),
   }));
-  const regions = distribution(rows, basin ? r => r.block : r => r.basin, r => r.volumeGB / 1000).filter(d => d.value > 0);
+  const regions = regionVolumes(rows, basin);
   const [latestStorage, storageSuffix] = storageUnit(total(categories.map(s => s.historicalTB.at(-1) ?? 0)) * 1000);
   const ownerCount = total(unitData.map(s => s.children.length));
   return <div className="stat-chart-grid">

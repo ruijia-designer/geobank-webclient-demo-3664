@@ -532,7 +532,8 @@ export function SunburstChart(props: DistributionProps<ChartBranch>) {
   return <RingChart {...props} variant="sunburst" />;
 }
 
-type Tile = { item: ChartDatum; index: number; x: number; y: number; w: number; h: number };
+type TreeDatum = ChartDatum & { lightText?: boolean };
+type Tile = { item: TreeDatum; index: number; x: number; y: number; w: number; h: number };
 type WeightedItem = Pick<Tile, 'item' | 'index'>;
 // Split the longest side nearest to half of the remaining weight; areas stay proportional.
 function pack(items: WeightedItem[], x: number, y: number, w: number, h: number): Tile[] {
@@ -549,34 +550,94 @@ function pack(items: WeightedItem[], x: number, y: number, w: number, h: number)
   return [...pack(first, x, y, w, h * ratio), ...pack(rest, x, y + h * ratio, w, h * (1 - ratio))];
 }
 
-export function TreemapChart({ data, unit = '', label, fillHeight = false }: DistributionProps & { fillHeight?: boolean }) {
+// Group consecutive items along the shorter edge while the worst aspect ratio improves.
+// A common reference frame keeps neighboring blocks together when the panel resizes.
+function packDense(items: WeightedItem[], width: number, height: number, aspect = 16 / 9): Tile[] {
+  const tiles: Tile[] = [];
+  let remaining = items.reduce((n, entry) => n + entry.item.value, 0);
+  let x = 0, y = 0, w = aspect, h = 1;
+  for (let start = 0; start < items.length;) {
+    const column = w >= h;
+    const edge = Math.min(w, h);
+    let end = start, weight = 0, worst = Infinity;
+    while (end < items.length) {
+      const next = weight + items[end].item.value;
+      const depth = Math.max(w, h) * next / remaining;
+      const ratio = Math.max(edge * items[start].item.value / next / depth,
+        depth * next / (edge * items[end].item.value));
+      if (ratio > worst) break;
+      worst = ratio;
+      weight = next;
+      end++;
+    }
+    const depth = Math.max(w, h) * weight / remaining;
+    let offset = 0;
+    for (let i = start; i < end; i++) {
+      const length = edge * items[i].item.value / weight;
+      tiles.push({ ...items[i],
+        x: (column ? x : x + offset) * width / aspect, y: (column ? y + offset : y) * height,
+        w: (column ? depth : length) * width / aspect, h: (column ? length : depth) * height });
+      offset += length;
+    }
+    if (column) { x += depth; w -= depth; }
+    else { y += depth; h -= depth; }
+    remaining -= weight;
+    start = end;
+  }
+  // A narrower reference frame can fit two-character labels on thin end tiles.
+  if (aspect > 5 / 3 && tiles.some(tile => tile.w < 30)) {
+    const alternative = packDense(items, width, height, 5 / 3);
+    if (Math.min(...alternative.map(t => t.w)) > Math.min(...tiles.map(t => t.w))) return alternative;
+  }
+  return tiles;
+}
+
+function tileTipPosition(tile: Tile, width: number, height: number) {
+  const anchor = (tile.x + tile.w / 2) / width * 100;
+  const above = tile.y + tile.h / 2 > height / 2;
+  return {
+    left: `${anchor}%`,
+    top: above ? tile.y - 6 : tile.y + tile.h + 6,
+    transform: `translate(-${anchor}%, ${above ? '-100%' : '0'})`,
+  };
+}
+
+export function TreemapChart({ data, unit = '', label, fillHeight = false }: DistributionProps<TreeDatum> & { fillHeight?: boolean }) {
   const { locale } = useTranslation();
   const { ref, width, height } = useChartSize(360, 182, fillHeight);
   const [active, setActive] = useState<number | null>(null);
   const total = sum(data);
   if (!total) return <div className="gb-chart-tree" ref={ref}><EmptyChart /></div>;
   const sorted = data.map((item, index) => ({ item, index })).filter(entry => entry.item.value > 0).sort((a, b) => b.item.value - a.item.value);
-  const tiles = pack(sorted, 0, 0, width, height);
+  const dense = sorted.length > 8;
+  const tiles = dense ? packDense(sorted, width, height) : pack(sorted, 0, 0, width, height);
+  const inset = dense && width >= 410 ? 1.5 : 1;
   const hovered = tiles.find(tile => tile.index === active);
   const paintOrder = hovered ? [...tiles.filter(tile => tile !== hovered), hovered] : tiles;
   const title = label || (locale === 'zh' ? '数据分布' : 'Data distribution');
-  return <div ref={ref} className="gb-chart-tree">
+  return <div ref={ref} className="gb-chart-tree" data-dense={dense}>
     <svg viewBox={`0 0 ${width} ${height}`} height={height} role="group" aria-label={title}>
       {paintOrder.map(({ item, index, x, y, w, h }) => {
-        const nameWidth = Array.from(item.label).reduce((n, ch) => n + (ch.charCodeAt(0) > 255 ? 14 : 7.8), 0);
-        const showLabel = w > nameWidth + 14 && h > 25;
-        const showRatio = w > 47 && h > 43;
+        const compact = dense && (w < 55 || h < 52);
+        const textSize = compact ? 12 : 14;
+        const nameWidth = Array.from(item.label).reduce((n, ch) => n + (ch.charCodeAt(0) > 255 ? 1 : 0.56), 0) * textSize;
+        const showLabel = dense ? w >= nameWidth + 5 && h >= 21 : w > nameWidth + 14 && h > 25;
+        const showRatio = dense ? w >= 36 && h >= 35 : w > 47 && h > 43;
+        const textX = x + (dense ? w / 2 : 8);
+        const centerY = y + h / 2 + (dense ? 0 : showLabel && showRatio ? 9 : 5);
+        const offset = showLabel && showRatio ? (dense ? (compact ? 7.5 : 9.5) : 10) : 0;
         const color = paint(item, index);
         const isActive = index === active;
         // Cap the expansion at four pixels per side on large tiles.
         const scale = isActive ? 1 + Math.min(0.055, 8 / Math.max(w, h)) : 1;
         return <g key={item.label} className="gb-tile-shape" data-hue={chartHues[index % chartHues.length]}
+          data-ink={item.color ? (item.lightText ? 'light' : 'dark') : undefined}
           data-active={isActive} pointerEvents="none" aria-hidden="true"
-          style={{ color: isActive ? highlightFill(color) : color, scale }}>
-          <rect x={x + 1} y={y + 1} width={Math.max(0, w - 2)} height={Math.max(0, h - 2)} rx="3"
+          style={{ color: isActive && !dense ? highlightFill(color) : color, scale, fontSize: textSize }}>
+          <rect x={x + inset} y={y + inset} width={Math.max(0, w - 2 * inset)} height={Math.max(0, h - 2 * inset)} rx={inset + 2}
             fill="currentColor" />
-          {showLabel && <text x={x + 8} y={y + (showRatio ? h / 2 - 1 : h / 2 + 5)}>{item.label}</text>}
-          {showRatio && <text className="gb-tile-ratio" x={x + 8} y={y + h / 2 + (showLabel ? 19 : 5)}>{percentage(item.value, total)}</text>}
+          {showLabel && <text x={textX} y={centerY - offset}>{item.label}</text>}
+          {showRatio && <text className="gb-tile-ratio" x={textX} y={centerY + offset}>{percentage(item.value, total)}</text>}
         </g>;
       })}
       {tiles.map(({ item, index, x, y, w, h }) => <rect key={item.label} className="gb-chart-tile"
@@ -585,7 +646,14 @@ export function TreemapChart({ data, unit = '', label, fillHeight = false }: Dis
         {...chartHover(index, setActive)} onPointerDown={preventPointerFocus}
         onFocus={() => setActive(index)} onBlur={() => setActive(null)} />)}
     </svg>
-    {hovered && <ChartTip title={title} rows={[{ label: hovered.item.label, color: paint(hovered.item, hovered.index),
+    {hovered && !dense && <ChartTip title={title} rows={[{ label: hovered.item.label, color: paint(hovered.item, hovered.index),
       value: hovered.item.value }]} anchor={(hovered.x + hovered.w / 2) / width} />}
+    {hovered && dense && <div className="gb-chart-tip gb-tree-tip" aria-hidden="true"
+      style={tileTipPosition(hovered, width, height)}>
+      <i style={{ background: paint(hovered.item, hovered.index) }} />
+      <strong>{hovered.item.label}</strong>
+      <span>{amount.format(hovered.item.value)} {unit}</span>
+      <span>{percentage(hovered.item.value, total)}</span>
+    </div>}
   </div>;
 }

@@ -1,7 +1,7 @@
 import { SingleSelect } from '../components/SingleSelect';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { ChevronDown, ChevronRight, ClipboardList, CloudUpload, FileText, Folder, FolderOpen, Import, Layers, Map as MapIcon, Maximize, Minimize, Download, Pencil, RefreshCw, Search, SquareSplitHorizontal, FolderUp, FileUp, Upload, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, ClipboardList, CloudUpload, FileText, Folder, FolderOpen, Import, Layers, Map as MapIcon, Maximize, Minimize, Download, Pencil, RefreshCw, Search, createLucideIcon, FolderUp, FileUp, Upload, X } from 'lucide-react';
 import type { AppApi, Project } from '../types';
 import { canRead, projectOptions, resolveProject } from '../services/demo';
 import { Modal } from '../components/Modal';
@@ -15,12 +15,20 @@ import { rememberResultFileSource, forgetResultFileSource } from '../services/re
 import { RelatedProjects } from '../components/RelatedProjects';
 import { ResultsAccessEmptyState } from '../components/ResultsAccessEmptyState';
 import { MapView } from '../components/MapView';
-import { RESULT_DIRECTORIES, REMOTE_FILES, INITIAL_RESULT_FILES, getResultDirectories, getDirectoryStatus, getResultSummary, getDownloadSummary, resultFileBytes, bytesLabel, initialResultInfo, resultFilesCache, resultInfoCache, saveProjectInfo, saveDirectoryFiles, appendUploadedFiles, removeFiles } from '../services/results';
+import { RESULT_DIRECTORIES, REMOTE_FILES, INITIAL_RESULT_FILES, getResultDirectories, getResultSummary, getDownloadSummary, resultFileBytes, bytesLabel, initialResultInfo, resultFilesCache, resultInfoCache, saveProjectInfo, saveDirectoryFiles, appendUploadedFiles, removeFiles } from '../services/results';
 import type { ResultFile, ResultInfo, ResultDirectory } from '../services/results';
 import {projectTypeColor,projectTypeLabel} from '../services/projectClassification';
 import { useResultColumns } from '../hooks/useResultColumns';
 import {useTranslation} from '../i18n';
 import './ResultsPage.css';
+
+// Match the 3–21 bounds and corner radius of the adjacent Maximize and Minimize icons.
+const ResultsSplitIcon = createLucideIcon('ResultsSplit', [
+    ['path', { d: 'M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3', key: 'left' }],
+    ['path', { d: 'M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3', key: 'right' }],
+    ['path', { d: 'M12 3v18', key: 'divider' }],
+]);
+
 type Dialog = 'project-upload' | 'import' | 'local' | 'remote' | 'delete' | 'fields' | null;
 const tabs = [{ id: 'overview', label: '成果概览', Icon: FileText }, { id: 'gis', label: '综合成图', Icon: MapIcon }, { id: 'doc', label: '设计文档.doc', Icon: FileText }, { id: 'las', label: 'B1-1.las', Icon: FileText }, { id: 'report', label: '设计文档.doc', Icon: FileText }];
 const fileTabId = (projectId: string, fileId: string) => `file:${JSON.stringify([projectId, fileId])}`;
@@ -88,6 +96,11 @@ function OverviewContent({api,info,project,files,directories,onDirectory}:{api:A
     <h3><RefreshCw size={18}/>{t("最近上传")}</h3>{!recent.length?<div className="empty-state">{t("暂无上传记录")}</div>:<div className="recent-files recent-uploads">{recent.map(file=><div key={file.id}><FileText size={22}/><span><strong>{file.name}</strong><small>{file.user}　{file.uploaded}</small></span><b>{file.size}</b></div>)}</div>}
     <h3><Download size={18}/>{t("最近下载")}</h3><section className="card result-downloads"><div className="download-summary"><span>{t("下载次数")}<strong>{downloads.count}</strong></span><span>{t("下载总量")}<strong>{bytesLabel(downloads.totalBytes)}</strong></span><span>{t("下载人数")}<strong>{downloads.users}</strong></span></div>{!downloads.records.length?<div className="empty-state">{t("暂无下载记录")}</div>:<div className="recent-files">{downloads.records.map(record=><div key={record.id}><Download size={20}/><span><strong>{record.fileName}</strong><small>{record.user}　{record.time}</small></span><b>{bytesLabel(record.bytes)}</b></div>)}</div>}</section></div>;
 }
+function ProjectTypeBadge({project}: {project: Project}) {
+    const {t} = useTranslation();
+    return <span className="project-type-label" style={{background:projectTypeColor(project)}}>{t(projectTypeLabel(project))}</span>;
+}
+
 export default function ResultsPage({api,previewNoAccess=false}:{api:AppApi;previewNoAccess?:boolean}) {
     if (!projectOptions(api.state).some(project=>canRead(project,api.state.role))) return <ResultsAccessEmptyState/>;
     return <ResultsWorkspace api={api} previewNoAccess={import.meta.env.DEV&&previewNoAccess}/>;
@@ -105,6 +118,7 @@ function ResultsWorkspace({api,previewNoAccess}:{api:AppApi;previewNoAccess:bool
     const layoutMode = state.rightMaximized ? 'right' : state.informationMaximized ? 'information' : 'split';
     const columns = useResultColumns(layoutMode, layoutMode !== 'right');
     const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+    const directoryId = useId();
     const [selectorOpen, setSelectorOpen] = useState(false);
     const [projectQuery, setProjectQuery] = useState('');
     const [closedTabs, setClosedTabs] = useState<string[]>([]);
@@ -313,8 +327,9 @@ function ResultsWorkspace({api,previewNoAccess}:{api:AppApi;previewNoAccess:bool
             if (version === importVersion.current) setImporting(false);
         }
     };
-    const directoryCounts = new Map<string, number>();
-    fileRows.forEach(file => directoryCounts.set(file.directory, (directoryCounts.get(file.directory) || 0) + 1));
+    const directorySummary = getResultSummary(directories, fileRows, blank);
+    const directoryEntries = new Map(directorySummary.entries.map(entry => [entry.name, entry]));
+    const statusLabels = {ready: t('已录入'), pending: t('未录入'), neutral: t('无需录入')};
     const currentFiles = fileRows.filter(f => f.directory === directory);
     const currentTotalBytes = currentFiles.reduce((total, file) => total + resultFileBytes(file), 0);
     const setFiles = (next: ResultFile[]) => { setFileRows(saveDirectoryFiles(id,next)); };
@@ -387,19 +402,51 @@ function ResultsWorkspace({api,previewNoAccess}:{api:AppApi;previewNoAccess:bool
     const visibleRemote = remoteSource && remoteDirectory ? REMOTE_FILES.filter(f => f.name.toLowerCase().includes(remoteQuery.toLowerCase())) : [];
     return <><div ref={columns.containerRef} hidden={previewNoAccess} style={columns.style} className={'results-layout layout-' + layoutMode + (columns.resizing ? ' is-resizing' : '')}>
         <div className={'results-toolbar' + (layoutMode === 'information' ? ' information-maximized' : layoutMode === 'right' ? ' right-maximized' : '')}>
-            <div className="result-project-tools" style={{display: layoutMode === 'right' ? 'none' : undefined}}><div className="result-project-selector"><button className="project-trigger" title={project.name} aria-haspopup="listbox" aria-expanded={selectorOpen} onClick={() => setSelectorOpen(!selectorOpen)}><Search size={19}/><span>{project.name}</span><ChevronDown size={16}/></button>{selectorOpen && <div className="result-project-options"><label><Search size={17}/><input autoFocus aria-label={t("筛选项目")} value={projectQuery} onChange={e => setProjectQuery(e.target.value)} placeholder={t("搜索项目名称、地区或年度…")}/></label><div role="listbox" aria-label={t("项目")}>{matchingProjects.map(p => <button role="option" aria-selected={p.id === id} key={p.id} onClick={() => chooseProject(p)}><strong>{p.name}</strong><small><span className="project-type-label" style={{background:projectTypeColor(p)}}>{t(projectTypeLabel(p))}</span><span>{p.year}　{p.basin}</span><span>{p.area||'—'} km²</span></small></button>)}</div>{!matchingProjects.length&&<div className="project-picker-empty" role="status"><p>{t('未找到匹配项目')}</p><button className="button small" onClick={e=>{e.stopPropagation();setProjectQuery('');}}>{t('清空搜索')}</button></div>}</div>}</div>{!state.rightMaximized && <button ref={uploadButtonRef} className="button primary result-upload-primary" onClick={() => openDialog('project-upload')}><FolderUp size={18}/>{t("一键上传")}</button>}</div>
+            <div className="result-project-tools" style={{display: layoutMode === 'right' ? 'none' : undefined}}><div className="result-project-selector"><button className="project-trigger" title={project.name} aria-haspopup="listbox" aria-expanded={selectorOpen} onClick={() => setSelectorOpen(!selectorOpen)}><Search size={19} aria-hidden="true"/><ProjectTypeBadge project={project}/><span className="project-trigger-name">{project.name}</span><ChevronDown size={16} aria-hidden="true"/></button>{selectorOpen && <div className="result-project-options"><label><Search size={17}/><input autoFocus aria-label={t("筛选项目")} value={projectQuery} onChange={e => setProjectQuery(e.target.value)} placeholder={t("搜索项目名称、地区或年度…")}/></label><div role="listbox" aria-label={t("项目")}>{matchingProjects.map(p => <button role="option" aria-selected={p.id === id} key={p.id} onClick={() => chooseProject(p)}><strong>{p.name}</strong><small><ProjectTypeBadge project={p}/><span>{p.year}　{p.basin}</span><span>{p.area||'—'} km²</span></small></button>)}</div>{!matchingProjects.length&&<div className="project-picker-empty" role="status"><p>{t('未找到匹配项目')}</p><button className="button small" onClick={e=>{e.stopPropagation();setProjectQuery('');}}>{t('清空搜索')}</button></div>}</div>}</div>{!state.rightMaximized && <button ref={uploadButtonRef} className="button primary result-upload-primary" onClick={() => openDialog('project-upload')}><FolderUp size={18}/>{t("一键上传")}</button>}</div>
             <div className="result-tabbar"><div className="result-tabs-host" style={{display:layoutMode==='information'?'none':undefined}}><ResultTabs
                 items={activeTabs.map(item=>({...item,label:['overview','gis'].includes(item.id)?t(item.label):item.label,closable:!['overview','gis'].includes(item.id)}))}
-                activeId={tab} panelId={previewPanelId} onSelect={tabId=>setState(previous=>({...previous,resultTab:tabId}))} onClose={closeTab}/></div><div className="result-view-actions">{layoutMode !== 'information'&&<button className="icon-button" title={t(state.rightMaximized ? '还原' : '最大化当前右侧栏目')} aria-label={t(state.rightMaximized ? '还原' : '最大化当前右侧栏目')} onClick={maximize}>{state.rightMaximized?<Minimize size={19}/>:<Maximize size={19}/>}</button>}<button className="icon-button result-layout-toggle" title={t(nextLayout)} aria-label={t(nextLayout)} onClick={toggleRight}><SquareSplitHorizontal size={19}/>{layoutMode === 'information' && <span className="result-tab-count" aria-label={t('已打开{count}个页签',{count:activeTabs.length})}>{activeTabs.length}</span>}</button></div></div>
-        </div><div className="results-body"><aside className="results-directory" style={{display: layoutMode === 'right' ? 'none' : undefined}}><h2>{t("成果目录")}</h2><nav aria-label={t("成果目录")}>{directories.map(g => { const collapse = collapsedGroups.includes(g.name), Icon = g.icon === 'map' ? MapIcon : g.icon === 'layers' ? Layers : g.icon === 'file' ? FileText : g.icon === 'well' ? ClipboardList : Folder; return <section key={g.name}><button className="directory-group" onClick={() => setCollapsedGroups(s => collapse ? s.filter(x => x !== g.name) : [...s, g.name])} aria-expanded={!collapse}>{collapse ? <ChevronRight size={13}/> : <ChevronDown size={13}/>}<Icon size={17}/><strong>{t(g.name)}</strong>{g.name!=='基本信息'&&<small>{g.items.filter(n=>getDirectoryStatus(n,fileRows,blank)==='ready').length}/{g.items.length}</small>}</button>{!collapse && g.items.map(n => {
-                const hasData = g.name !== '基本信息';
-                const count = directoryCounts.get(n) || 0;
-                return <button className={'directory-leaf' + (directory === n ? ' active' : '')} key={n} onClick={() => selectDirectory(n)} aria-current={directory === n ? 'true' : undefined} aria-label={t(n)} aria-description={hasData ? t('{count} 条数据', {count}) : undefined}>
-                    {hasData && <i className={'status-dot ' + getDirectoryStatus(n,fileRows,blank)}/>}
-                    <span className="directory-leaf-label">{t(n)}</span>
-                    {hasData && count > 0 && <small className="directory-leaf-count" title={t('{count} 条数据', {count})}>{count}</small>}
-                </button>;
-            })}</section>; })}</nav><footer><span><i className="status-dot ready"/>{t('已录入')} {getResultSummary(directories,fileRows,blank).ready}</span><span><i className="status-dot pending"/>{t('未录入')} {getResultSummary(directories,fileRows,blank).pending}</span><span><i className="status-dot neutral"/>{t('无需录入')} {getResultSummary(directories,fileRows,blank).neutral}</span></footer></aside>
+                activeId={tab} panelId={previewPanelId} onSelect={tabId=>setState(previous=>({...previous,resultTab:tabId}))} onClose={closeTab}/></div><div className="result-view-actions">{layoutMode !== 'information'&&<button className="icon-button" title={t(state.rightMaximized ? '还原' : '最大化当前右侧栏目')} aria-label={t(state.rightMaximized ? '还原' : '最大化当前右侧栏目')} onClick={maximize}>{state.rightMaximized?<Minimize size={19}/>:<Maximize size={19}/>}</button>}<button className="icon-button result-layout-toggle" title={t(nextLayout)} aria-label={t(nextLayout)} onClick={toggleRight}><ResultsSplitIcon size={19}/>{layoutMode === 'information' && <span className="result-tab-count" aria-label={t('已打开{count}个页签',{count:activeTabs.length})}>{activeTabs.length}</span>}</button></div></div>
+        </div><div className="results-body">
+        <aside className="results-directory" style={{display: layoutMode === 'right' ? 'none' : undefined}}>
+            <h2>{t('成果目录')}</h2>
+            <nav aria-label={t('成果目录')}>
+                {directories.map((group, index) => {
+                    const collapsed = collapsedGroups.includes(group.name);
+                    const current = group.items.includes(directory);
+                    const groupId = directoryId + '-' + index;
+                    const Icon = group.icon === 'map' ? MapIcon : group.icon === 'layers' ? Layers : group.icon === 'file' ? FileText : group.icon === 'well' ? ClipboardList : Folder;
+                    const ready = group.items.filter(name => directoryEntries.get(name)?.status === 'ready').length;
+                    return <section key={group.name}>
+                        <button type="button" className="directory-group" aria-expanded={!collapsed} aria-controls={groupId}
+                            aria-current={collapsed && current ? 'true' : undefined}
+                            onClick={() => setCollapsedGroups(groups => collapsed ? groups.filter(name => name !== group.name) : [...groups, group.name])}>
+                            <Icon size={18} aria-hidden="true"/>
+                            <strong>{t(group.name)}</strong>
+                            {group.name !== '基本信息' && <small>{ready}/{group.items.length}</small>}
+                            <ChevronDown className="directory-chevron" size={16} aria-hidden="true"/>
+                        </button>
+                        <div id={groupId} className="directory-children" hidden={collapsed}>
+                            {group.items.map(name => {
+                                const entry = directoryEntries.get(name);
+                                const countText = entry && t('{count} 条数据', {count: entry.count});
+                                return <button type="button" className={'directory-leaf' + (directory === name ? ' active' : '')}
+                                    key={name} onClick={() => selectDirectory(name)} aria-current={!collapsed && directory === name ? 'true' : undefined}
+                                    aria-label={t(name)} aria-description={entry ? statusLabels[entry.status] + ' ' + countText : undefined}>
+                                    {entry && <i className={'status-dot ' + entry.status} title={statusLabels[entry.status]} aria-hidden="true"/>}
+                                    <span className="directory-leaf-label">{t(name)}</span>
+                                    {entry && entry.count > 0 && <small className="directory-leaf-count" title={countText}>{entry.count}</small>}
+                                </button>;
+                            })}
+                        </div>
+                    </section>;
+                })}
+            </nav>
+            <footer>
+                <span><i className="status-dot ready"/>{statusLabels.ready} {directorySummary.ready}</span>
+                <span><i className="status-dot pending"/>{statusLabels.pending} {directorySummary.pending}</span>
+                <span><i className="status-dot neutral"/>{statusLabels.neutral} {directorySummary.neutral}</span>
+            </footer>
+        </aside>
  <div className={'results-workspace' + (layoutMode === 'right' ? ' right-maximized' : layoutMode === 'information' ? ' information-maximized' : '')}>
      <section ref={infoRef} className={'results-information' + (directory === '项目信息' ? (editing?' is-editing':'') : ' directory-details')} style={{ display: state.rightMaximized ? 'none' : undefined }}>
          {directory === '项目信息' ? <Information info={editing?draft:info} editing={editing} dirty={dirty} onEdit={()=>{setDraft({...info});setEditing(true);setFormError('');setFieldErrors({});}} onImport={()=>openDialog('import')} onChange={changeInfoField} onSave={()=>editSave()} onCancel={()=>{setEditing(false);setDraft({...info});setFormError('');setFieldErrors({});errorFocus.current=null;}} errors={fieldErrors}/> : directory === '关联项目' ? <RelatedProjects project={project} projects={projectOptions(state)} role={state.role} onOpen={chooseProject} onNotify={api.notify}/> : <section className="results-file-content">
