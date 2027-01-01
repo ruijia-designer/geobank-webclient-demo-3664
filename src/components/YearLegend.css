@@ -1,0 +1,70 @@
+.year-legend {
+  position: absolute;
+  left: 16px;
+  /* Match the coordinate bar's left edge and leave 16px above it. */
+  bottom: 68px;
+  z-index: 5;
+  width: 24px;
+  border: 2px solid white;
+  border-radius: 6px;
+  box-shadow: 0 1px 8px #0003;
+  user-select: none;
+}
+.year-rows {
+  display: flex;
+  flex-direction: column;
+  touch-action: none;
+}
+.year-row {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.year-row > * { pointer-events: none; }
+.year-swatch { width: 100%; }
+.year-row:first-child .year-swatch { border-radius: 4px 4px 0 0; }
+.year-row:last-child .year-swatch { border-radius: 0 0 4px 4px; }
+.year-row:only-child .year-swatch { border-radius: 4px; }
+.year-row:is([data-active="true"], :focus-visible) {
+  z-index: 1;
+  border-radius: 2px;
+  outline: 2px solid white;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.year-readout {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 10px);
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  border-radius: 6px;
+  background: #fff;
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 10px #173c5624;
+}
+.year-readout span { width: 10px; height: 10px; border-radius: 50%; }
+
+.overview-page .project-card[data-year-emphasis="match"] { background-color: #eaf5f9; }
+.overview-page .project-card[data-year-emphasis="match"] .project-lines h3 { color: #095d85; }
+.overview-page .project-card[data-year-emphasis="muted"] .project-stripe { opacity: .35; }
+.overview-map .map-point[data-year-emphasis="match"] .point-core {
+  inset: -2px;
+  border-width: 4px;
+  box-shadow: 0 0 0 3px currentColor, 0 0 0 6px #ffffff80;
+}
+.overview-map .map-point[data-year-emphasis="muted"]:not(:hover,:focus-visible,.selected) { opacity: .4; }
+.overview-map .region-polygon[data-year-emphasis="match"] { opacity: .55; }
+.overview-map .region-polygon[data-year-emphasis="muted"] { opacity: .08; }

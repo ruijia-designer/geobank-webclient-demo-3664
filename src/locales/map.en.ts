@@ -1,6 +1,13 @@
 /** Map controls only; shared actions and classification names use the common dictionary. */
 export const mapEnglish: Record<string, string> = {
   '项目地图': 'Project map',
+  '年度图例': 'Year legend',
+  '收起年度图例': 'Collapse year legend',
+  '展开年度图例': 'Expand year legend',
+  '年度未填': 'No year',
+  '清除高亮': 'Clear',
+  '点击高亮对应项目': 'Click to highlight projects',
+  '列表中有 {count} 个项目': '{count} projects in the list',
   '数据类型': 'Data types',
   '收起采集': 'Collapse acquisition',
   '展开采集': 'Expand acquisition',

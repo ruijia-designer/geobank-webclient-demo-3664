@@ -16,13 +16,14 @@ const basemapImages: Record<Basemap, string> = {
 
 export interface MapViewProps {
   projects: Project[]; selectedId: string | null; zoom: number; collapsed: boolean;
-  colorMode?: 'type' | 'year'; kind?: 'project' | 'data'; onToggle: () => void;
+  styleForYear?: (year: string) => { color: string; emphasis?: string };
+  kind?: 'project' | 'data'; onToggle: () => void;
   onRefresh: () => void; onZoom: (n: number) => void; onLocate?: (id: string) => void;
   onVisibleProjectsChange?: (ids: string[]) => void;
   focusId?: string | null;
   renderProjectDetails?: (project: Project, anchor: MapProjectAnchor) => ReactNode;
 }
-export function MapView({ projects, selectedId, focusId, zoom, collapsed, colorMode = 'type', kind = 'project', onToggle, onRefresh, onZoom, onLocate, onVisibleProjectsChange, renderProjectDetails }: MapViewProps) {
+export function MapView({ projects, selectedId, focusId, zoom, collapsed, styleForYear, kind = 'project', onToggle, onRefresh, onZoom, onLocate, onVisibleProjectsChange, renderProjectDetails }: MapViewProps) {
   const { t } = useTranslation();
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [acquisitionOpen, setAcquisitionOpen] = useState(true), [boundaryOpen, setBoundaryOpen] = useState(true);
@@ -81,26 +82,29 @@ export function MapView({ projects, selectedId, focusId, zoom, collapsed, colorM
     const open = name === '边界' ? boundaryOpen : acquisitionOpen;
     return <div className={'layer-row' + (indent ? ' indent' : '')} key={name} style={indent ? { paddingLeft: 24 * depth } : undefined}>
       {expandable ? <button className="layer-disclosure" aria-label={t((open ? '收起' : '展开') + name)} aria-expanded={open} onClick={() => name === '边界' ? setBoundaryOpen(v => !v) : setAcquisitionOpen(v => !v)}>{kind === 'project' ? <svg className="layer-triangle" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 10.5 7 3.5 13 10.5Z" fill="currentColor"/></svg> : open ? <ChevronUp size={18}/> : <ChevronDown size={18}/>}</button> : <span className="layer-disclosure" aria-hidden="true"/>}
-      <label><input type="checkbox" checked={checks[name] !== false} onChange={() => toggleCheck(name)}/><span className="layer-color" style={{ background: kind === 'project' ? projectTypeColor({ type: name }) : name === '处理' ? '#8874b0' : name === '解释' ? '#c68457' : name === '井筒' ? '#49a397' : '#249bb9' }}/><span className="layer-name" title={t(name)}>{t(name)}</span></label>
+      <label><input type="checkbox" checked={checks[name] !== false} onChange={() => toggleCheck(name)}/>{!styleForYear && <span className="layer-color" style={{ background: kind === 'project' ? projectTypeColor({ type: name }) : name === '处理' ? '#8874b0' : name === '解释' ? '#c68457' : name === '井筒' ? '#49a397' : '#249bb9' }}/>}<span className="layer-name" title={t(name)}>{t(name)}</span></label>
     </div>;
   };
   const visibleProjects = projects.filter(p => checks[projectLayer(p.type, p.typePath)] !== false && checks[p.type] !== false);
   const selectedAnchor = selected ? { ...projectViewportPoint(selected, geometry, zoom, focused), viewportWidth: geometry.viewportWidth, viewportHeight: geometry.viewportHeight } : null;
-  const pointColor = (p: Project) => colorMode === 'year' ? (p.year === '2024' ? '#249bb9' : '#c68457') : projectTypeColor(p);
+  const markers = visibleProjects.map(project => {
+    const yearStyle = styleForYear?.(project.year);
+    return { project, color: yearStyle?.color ?? projectTypeColor(project), emphasis: yearStyle?.emphasis };
+  });
   const chooseBasemap = (next: Basemap) => { setBasemap(next); setBasemapOpen(false); basemapButton.current?.focus(); };
 
   return <section ref={containerRef} className="map-view" aria-label={t('项目地图')} data-basemap={basemap}>
     <div className="map-scene" style={{ width: geometry.width, height: geometry.height, left: geometry.left, top: geometry.top, transform: mapWorldTransform(geometry, zoom, focused) }}>
       <img src={basemapImages[basemap]} alt={t(basemap === 'imagery' ? '项目区域卫星影像' : '地理示意地图（非测绘数据）')} draggable={false}/>
-      {visibleProjects.map(p => {
+      {markers.map(({ project: p, color, emphasis }) => {
         const { x, y } = projectMapPoint(p);
-        return <span key={p.id} className="region-polygon" aria-hidden="true" style={{ left: x * 100 + '%', top: y * 100 + '%', color: pointColor(p) }}/>;
+        return <span key={p.id} className="region-polygon" data-year-emphasis={emphasis} aria-hidden="true" style={{ left: x * 100 + '%', top: y * 100 + '%', color }}/>;
       })}
     </div>
     <div className="map-marker-layer">
-      {visibleProjects.map(p => {
+      {markers.map(({ project: p, color, emphasis }) => {
         const { x, y } = projectViewportPoint(p, geometry, zoom, focused);
-        return <button key={p.id} className={'map-point' + (selectedId === p.id ? ' selected' : '')} style={{ left: x, top: y, color: pointColor(p) }} aria-label={t('定位项目：') + p.name} onClick={() => onLocate?.(p.id)}><span className="point-core"/>{(selectedId !== p.id || !renderProjectDetails) && <span className="point-caption">{selectedId === p.id ? p.basin + ' · ' + p.type : p.name}</span>}</button>;
+        return <button key={p.id} data-year-emphasis={emphasis} className={'map-point' + (selectedId === p.id ? ' selected' : '')} style={{ left: x, top: y, color }} aria-label={t('定位项目：') + p.name} onClick={() => onLocate?.(p.id)}><span className="point-core"/>{(selectedId !== p.id || !renderProjectDetails) && <span className="point-caption">{selectedId === p.id ? p.basin + ' · ' + p.type : p.name}</span>}</button>;
       })}
     </div>
     {selected && selectedAnchor && visibleProjects.some(project => project.id === selected.id) &&
